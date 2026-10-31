@@ -253,9 +253,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onClose, onRecorde
           {initFailed ? (
             <>
               <Text style={styles.title}>录音不可用</Text>
-              <Text style={styles.hint}>
-                当前设备不支持语音录制功能。
-              </Text>
+              <Text style={styles.hint}>当前设备不支持语音录制功能。</Text>
               <TouchableOpacity style={styles.primaryButton} onPress={handleCancel}>
                 <Text style={styles.primaryButtonText}>知道了</Text>
               </TouchableOpacity>
@@ -282,7 +280,11 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onClose, onRecorde
               </Text>
 
               <View style={styles.actions}>
-                <TouchableOpacity style={styles.secondaryButton} onPress={handleCancel} disabled={busy}>
+                <TouchableOpacity
+                  style={styles.secondaryButton}
+                  onPress={handleCancel}
+                  disabled={busy}
+                >
                   <Text style={styles.secondaryButtonText}>取消</Text>
                 </TouchableOpacity>
                 <TouchableOpacity

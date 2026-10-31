@@ -126,7 +126,7 @@ export const DetailScreen: React.FC = () => {
   useFocusEffect(
     useCallback(() => {
       loadDiary();
-    }, [loadDiary])
+    }, [loadDiary]),
   );
 
   const handleDelete = () => {
@@ -210,11 +210,7 @@ export const DetailScreen: React.FC = () => {
         onPress={() => openGallery(index)}
         activeOpacity={0.95}
       >
-        <Image
-          source={{ uri: item.uri }}
-          style={styles.mediaImage}
-          contentFit="cover"
-        />
+        <Image source={{ uri: item.uri }} style={styles.mediaImage} contentFit="cover" />
       </TouchableOpacity>
     );
   };
@@ -225,13 +221,7 @@ export const DetailScreen: React.FC = () => {
     return (
       <View style={styles.pageIndicator}>
         {visualMedia.map((_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.dot,
-              index === currentMediaIndex && styles.activeDot,
-            ]}
-          />
+          <View key={index} style={[styles.dot, index === currentMediaIndex && styles.activeDot]} />
         ))}
       </View>
     );
@@ -244,10 +234,7 @@ export const DetailScreen: React.FC = () => {
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.headerButton}
-            onPress={() => navigation.goBack()}
-          >
+          <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
             <Text style={styles.backText}>← 返回</Text>
           </TouchableOpacity>
           <View style={styles.headerActions}>
@@ -335,9 +322,7 @@ export const DetailScreen: React.FC = () => {
                 {/* Quick note: compact 便签 style */}
                 <Text style={styles.quickDate}>{formatDateFull(diary.createdAt)}</Text>
                 {diary.title ? <Text style={styles.quickTitle}>{diary.title}</Text> : null}
-                {diary.content ? (
-                  <Text style={styles.quickContent}>{diary.content}</Text>
-                ) : null}
+                {diary.content ? <Text style={styles.quickContent}>{diary.content}</Text> : null}
               </>
             )}
 
@@ -365,18 +350,26 @@ export const DetailScreen: React.FC = () => {
             {/* Navigation buttons at bottom */}
             <View style={styles.bottomNav}>
               <TouchableOpacity
-                onPress={() => prevDiaryId && navigation.navigate('Detail', { diaryId: prevDiaryId })}
+                onPress={() =>
+                  prevDiaryId && navigation.navigate('Detail', { diaryId: prevDiaryId })
+                }
                 disabled={!prevDiaryId}
                 style={[styles.bottomNavButton, !prevDiaryId && styles.bottomNavButtonDisabled]}
               >
-                <Text style={[styles.bottomNavText, !prevDiaryId && styles.bottomNavTextDisabled]}>◀ 上一篇</Text>
+                <Text style={[styles.bottomNavText, !prevDiaryId && styles.bottomNavTextDisabled]}>
+                  ◀ 上一篇
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => nextDiaryId && navigation.navigate('Detail', { diaryId: nextDiaryId })}
+                onPress={() =>
+                  nextDiaryId && navigation.navigate('Detail', { diaryId: nextDiaryId })
+                }
                 disabled={!nextDiaryId}
                 style={[styles.bottomNavButton, !nextDiaryId && styles.bottomNavButtonDisabled]}
               >
-                <Text style={[styles.bottomNavText, !nextDiaryId && styles.bottomNavTextDisabled]}>下一篇 ▶</Text>
+                <Text style={[styles.bottomNavText, !nextDiaryId && styles.bottomNavTextDisabled]}>
+                  下一篇 ▶
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -408,9 +401,7 @@ export const DetailScreen: React.FC = () => {
         visible={errorDialogVisible}
         title="错误"
         message="删除失败"
-        buttons={[
-          { text: '确定', style: 'default', onPress: () => setErrorDialogVisible(false) },
-        ]}
+        buttons={[{ text: '确定', style: 'default', onPress: () => setErrorDialogVisible(false) }]}
         onDismiss={() => setErrorDialogVisible(false)}
       />
     </View>

@@ -43,15 +43,12 @@ const VideoPlayer = React.memo(({ uri, shouldPlay }: { uri: string; shouldPlay: 
 
   return (
     <View style={videoStyles.container}>
-      <VideoView
-        player={player}
-        style={videoStyles.video}
-        contentFit="contain"
-        nativeControls
-      />
+      <VideoView player={player} style={videoStyles.video} contentFit="contain" nativeControls />
     </View>
   );
 });
+
+VideoPlayer.displayName = 'VideoPlayer';
 
 const videoStyles = StyleSheet.create({
   container: {
@@ -125,27 +122,18 @@ export const FullScreenGallery: React.FC<FullScreenGalleryProps> = ({
               <Text style={styles.audioPlaceholderLabel}>语音附件</Text>
             </View>
           ) : (
-            <Image
-              source={{ uri: item.uri }}
-              style={styles.fullImage}
-              contentFit="contain"
-            />
+            <Image source={{ uri: item.uri }} style={styles.fullImage} contentFit="contain" />
           )}
         </View>
       );
     },
-    [currentIndex, visible]
+    [currentIndex, visible],
   );
 
   if (!visible || media.length === 0) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.container}>
         <View style={styles.controlsOverlay}>
           <View style={styles.header}>
@@ -157,10 +145,7 @@ export const FullScreenGallery: React.FC<FullScreenGalleryProps> = ({
 
           <View style={styles.pageIndicator}>
             {media.map((_, index) => (
-              <View
-                key={index}
-                style={[styles.dot, index === currentIndex && styles.activeDot]}
-              />
+              <View key={index} style={[styles.dot, index === currentIndex && styles.activeDot]} />
             ))}
           </View>
 
@@ -208,11 +193,7 @@ export const FullScreenGallery: React.FC<FullScreenGalleryProps> = ({
           </View>
         </View>
 
-        <TouchableOpacity
-          style={styles.closeTapArea}
-          onPress={onClose}
-          activeOpacity={1}
-        />
+        <TouchableOpacity style={styles.closeTapArea} onPress={onClose} activeOpacity={1} />
       </View>
     </Modal>
   );

@@ -58,12 +58,7 @@ export const StyledDialog: React.FC<StyledDialogProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onDismiss}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
       <TouchableWithoutFeedback onPress={onDismiss}>
         <View style={styles.overlay}>
           <TouchableWithoutFeedback>
@@ -106,7 +101,7 @@ export const showAlert = (
     text?: string;
     onPress?: () => void;
     style?: 'default' | 'cancel' | 'destructive';
-  }>
+  }>,
 ): void => {
   // This is a simple wrapper - actual implementation uses the modal state in components
   // Components should use StyledDialog directly with proper state management

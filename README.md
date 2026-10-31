@@ -27,16 +27,16 @@
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| **Framework** | [Expo SDK 55](https://docs.expo.dev/) |
-| **UI** | [React Native 0.83](https://reactnative.dev/) |
-| **Navigation** | [React Navigation 7](https://reactnavigation.org/) (native-stack) |
-| **Language** | [TypeScript 5.9](https://www.typescriptlang.org/) (strict mode) |
-| **Database** | [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) (local SQLite) |
-| **Media** | expo-image, expo-video, expo-audio, expo-image-picker |
-| **Storage** | expo-file-system |
-| **Backup** | jszip + react-native-zip-archive |
+| Layer          | Technology                                                                      |
+| -------------- | ------------------------------------------------------------------------------- |
+| **Framework**  | [Expo SDK 55](https://docs.expo.dev/)                                           |
+| **UI**         | [React Native 0.83](https://reactnative.dev/)                                   |
+| **Navigation** | [React Navigation 7](https://reactnavigation.org/) (native-stack)               |
+| **Language**   | [TypeScript 5.9](https://www.typescriptlang.org/) (strict mode)                 |
+| **Database**   | [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/) (local SQLite) |
+| **Media**      | expo-image, expo-video, expo-audio, expo-image-picker                           |
+| **Storage**    | expo-file-system                                                                |
+| **Backup**     | jszip + react-native-zip-archive                                                |
 
 ## Getting Started
 
@@ -198,12 +198,12 @@ One-time setup:
 
 2. **Add four repository secrets** (GitHub → Settings → Secrets and variables → Actions → New repository secret):
 
-   | Secret | Value |
-   |---|---|
-   | `KEYSTORE_BASE64` | `base64 -i release.keystore \| tr -d '\n'` |
-   | `KEYSTORE_PASSWORD` | keystore password |
-   | `KEY_ALIAS` | key alias (e.g. `mydiary`) |
-   | `KEY_PASSWORD` | key password |
+   | Secret              | Value                                      |
+   | ------------------- | ------------------------------------------ |
+   | `KEYSTORE_BASE64`   | `base64 -i release.keystore \| tr -d '\n'` |
+   | `KEYSTORE_PASSWORD` | keystore password                          |
+   | `KEY_ALIAS`         | key alias (e.g. `mydiary`)                 |
+   | `KEY_PASSWORD`      | key password                               |
 
 3. **Push to `main`** (or run the workflow manually from the Actions tab). The APK
    appears under GitHub **Releases**, tagged `v<version>` from `package.json`.
@@ -291,6 +291,7 @@ src/
 ### Backup Format
 
 Backup exports produce a ZIP file containing:
+
 - `backup-manifest.json` — Versioned metadata (schema v3, backward-compatible with v1/v2)
 - `media/` folder — Base64-encoded image, video, and audio files
 - Import validates schema version before restoring and cleans up on error
@@ -299,11 +300,11 @@ Backup exports produce a ZIP file containing:
 
 Vivido uses three custom fonts for a distinctive visual identity:
 
-| Font | Usage |
-|---|---|
+| Font                | Usage                        |
+| ------------------- | ---------------------------- |
 | **PlayfairDisplay** | App name / branding headings |
-| **LXGWWenKaiLite** | Diary body content |
-| **SmileySans** | Diary titles |
+| **LXGWWenKaiLite**  | Diary body content           |
+| **SmileySans**      | Diary titles                 |
 
 ## Development Notes
 
@@ -311,6 +312,20 @@ Vivido uses three custom fonts for a distinctive visual identity:
 - The `postinstall` script runs `patch-package` — manual `node_modules` fixes should be persisted via `npx patch-package <package-name>`
 - Android `TextInput` components can exhibit internal scrolling behavior; use `scrollEnabled={false}` and `numberOfLines={1}` for single-line inputs
 - For LAN connection troubleshooting on phone hotspots, Expo's auto-detection may pick the wrong network interface — use `npm run start:lan` to force LAN mode
+
+### Code Quality
+
+Quality checks are enforced in CI (see [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml)) and can be run locally:
+
+```bash
+npm run typecheck     # TypeScript type check
+npm run lint          # ESLint (eslint-config-expo + Prettier)
+npm run lint:fix      # Auto-fix lint issues
+npm run format        # Format all files with Prettier
+npm run format:check  # Verify formatting
+```
+
+Formatting is handled by [Prettier](https://prettier.io/) (see [`.prettierrc`](.prettierrc)).
 
 ## Contributing
 

@@ -1,5 +1,14 @@
 import React, { useState, useCallback, useRef, useMemo } from 'react';
-import { View, FlatList, StyleSheet, TouchableOpacity, Text, RefreshControl, ActivityIndicator, Dimensions } from 'react-native';
+import {
+  View,
+  FlatList,
+  StyleSheet,
+  TouchableOpacity,
+  Text,
+  RefreshControl,
+  ActivityIndicator,
+  Dimensions,
+} from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -60,7 +69,12 @@ export const HomeScreen: React.FC = () => {
     const now = Date.now();
 
     // For initial load, use cache if valid
-    if (page === 0 && !force && diariesRef.current.length > 0 && (now - lastLoadTimeRef.current) < CACHE_TTL_MS) {
+    if (
+      page === 0 &&
+      !force &&
+      diariesRef.current.length > 0 &&
+      now - lastLoadTimeRef.current < CACHE_TTL_MS
+    ) {
       return;
     }
 
@@ -71,7 +85,7 @@ export const HomeScreen: React.FC = () => {
       if (page === 0) {
         setDiaries(newDiaries);
       } else {
-        setDiaries(prev => [...prev, ...newDiaries]);
+        setDiaries((prev) => [...prev, ...newDiaries]);
       }
 
       setHasMore(newDiaries.length === PAGE_SIZE);
@@ -103,7 +117,7 @@ export const HomeScreen: React.FC = () => {
           void setPreference(PREF_KEYS.homeScrollY, String(scrollYRef.current));
         }
       };
-    }, [loadDiariesPage, layout])
+    }, [loadDiariesPage, layout]),
   );
 
   // Load more when scrolling to bottom
@@ -206,11 +220,7 @@ export const HomeScreen: React.FC = () => {
           contentContainerStyle={styles.carouselList}
           ListEmptyComponent={renderEmpty}
           refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor="#827066"
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#827066" />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -225,11 +235,7 @@ export const HomeScreen: React.FC = () => {
           ListEmptyComponent={renderEmpty}
           ListFooterComponent={renderFooter}
           refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor="#827066"
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#827066" />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}

@@ -1,10 +1,27 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image, Linking, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  Image,
+  Linking,
+  Alert,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RootStackParamList } from '../types';
-import { BackupCancelledError, exportBackup, importBackup, estimateBackupSize, formatBytes, formatDuration, BackupEstimate } from '../services/backup';
+import {
+  BackupCancelledError,
+  exportBackup,
+  importBackup,
+  estimateBackupSize,
+  formatBytes,
+  formatDuration,
+  BackupEstimate,
+} from '../services/backup';
 import { getAllDiaries } from '../services/database';
 import { APP_VERSION } from '../constants';
 import { StyledDialog } from '../components/StyledDialog';
@@ -28,7 +45,11 @@ export const SettingsScreen: React.FC = () => {
   const [exportConfirmDialogVisible, setExportConfirmDialogVisible] = useState(false);
   const [lastExportResult, setLastExportResult] = useState({ diaryCount: 0, mediaCount: 0 });
   const [lastImportResult, setLastImportResult] = useState({ diaryCount: 0, mediaCount: 0 });
-  const [exportProgress, setExportProgress] = useState<{ current: number; total: number; stage: string } | null>(null);
+  const [exportProgress, setExportProgress] = useState<{
+    current: number;
+    total: number;
+    stage: string;
+  } | null>(null);
   const [exportErrorMessage, setExportErrorMessage] = useState('');
   const [exportEstimate, setExportEstimate] = useState<BackupEstimate | null>(null);
   const [estimating, setEstimating] = useState(false);
@@ -143,9 +164,7 @@ export const SettingsScreen: React.FC = () => {
           >
             <View style={styles.itemLeft}>
               <Text style={styles.itemText}>导出日记备份</Text>
-              <Text style={styles.itemDescription}>
-                导出为 ZIP 文件，包含 JSON 和所有媒体文件
-              </Text>
+              <Text style={styles.itemDescription}>导出为 ZIP 文件，包含 JSON 和所有媒体文件</Text>
             </View>
             {estimating ? (
               <View style={styles.progressContainer}>
@@ -200,15 +219,10 @@ export const SettingsScreen: React.FC = () => {
             onPress={openGitHubRepo}
             activeOpacity={0.7}
           >
-            <Image
-              source={require('../../assets/github-mark.png')}
-              style={styles.githubIcon}
-            />
+            <Image source={require('../../assets/github-mark.png')} style={styles.githubIcon} />
             <View style={styles.githubTextContainer}>
               <Text style={styles.itemText}>mikannse/Vivido</Text>
-              <Text style={styles.itemDescription}>
-                开源软件 · 在 GitHub 上查看
-              </Text>
+              <Text style={styles.itemDescription}>开源软件 · 在 GitHub 上查看</Text>
             </View>
             <Text style={styles.arrow}>{'>'}</Text>
           </TouchableOpacity>
@@ -220,7 +234,9 @@ export const SettingsScreen: React.FC = () => {
         visible={noDiariesDialogVisible}
         title="提示"
         message="没有日记可导出"
-        buttons={[{ text: '确定', style: 'default', onPress: () => setNoDiariesDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setNoDiariesDialogVisible(false) },
+        ]}
         onDismiss={() => setNoDiariesDialogVisible(false)}
       />
 
@@ -248,7 +264,9 @@ export const SettingsScreen: React.FC = () => {
         visible={exportSuccessDialogVisible}
         title="导出完成"
         message={`已导出 ${lastExportResult.diaryCount} 篇日记和 ${lastExportResult.mediaCount} 个媒体文件。\n\n请选择你刚保存的备份文件夹，在另一台设备上通过"导入备份"恢复。`}
-        buttons={[{ text: '确定', style: 'default', onPress: () => setExportSuccessDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setExportSuccessDialogVisible(false) },
+        ]}
         onDismiss={() => setExportSuccessDialogVisible(false)}
       />
 
@@ -257,7 +275,9 @@ export const SettingsScreen: React.FC = () => {
         visible={exportErrorDialogVisible}
         title="导出失败"
         message={exportErrorMessage || '导出过程中发生错误'}
-        buttons={[{ text: '确定', style: 'default', onPress: () => setExportErrorDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setExportErrorDialogVisible(false) },
+        ]}
         onDismiss={() => setExportErrorDialogVisible(false)}
       />
 
@@ -266,7 +286,9 @@ export const SettingsScreen: React.FC = () => {
         visible={importSuccessDialogVisible}
         title="导入完成"
         message={`已恢复 ${lastImportResult.diaryCount} 篇日记和 ${lastImportResult.mediaCount} 个媒体文件。`}
-        buttons={[{ text: '确定', style: 'default', onPress: () => setImportSuccessDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setImportSuccessDialogVisible(false) },
+        ]}
         onDismiss={() => setImportSuccessDialogVisible(false)}
       />
 
@@ -275,7 +297,9 @@ export const SettingsScreen: React.FC = () => {
         visible={importErrorDialogVisible}
         title="错误"
         message="导入失败"
-        buttons={[{ text: '确定', style: 'default', onPress: () => setImportErrorDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setImportErrorDialogVisible(false) },
+        ]}
         onDismiss={() => setImportErrorDialogVisible(false)}
       />
 

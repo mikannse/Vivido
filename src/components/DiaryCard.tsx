@@ -28,11 +28,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({ diary, onPress }) => {
   const hasMedia = diary.media.length > 0;
 
   return (
-    <TouchableOpacity
-      style={styles.container}
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
+    <TouchableOpacity style={styles.container} onPress={onPress} activeOpacity={0.7}>
       <View style={styles.dateContainer}>
         <Text style={styles.dayNumber}>{day}</Text>
         <Text style={styles.monthText}>{month}</Text>
@@ -58,11 +54,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({ diary, onPress }) => {
       </View>
 
       {hasMedia && diary.media[0].type === 'image' && (
-        <Image
-          source={{ uri: diary.media[0].uri }}
-          style={styles.thumbnail}
-          contentFit="cover"
-        />
+        <Image source={{ uri: diary.media[0].uri }} style={styles.thumbnail} contentFit="cover" />
       )}
     </TouchableOpacity>
   );

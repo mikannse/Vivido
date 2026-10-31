@@ -91,7 +91,9 @@ const WheelColumn: React.FC<{
         snapToInterval={ITEM_HEIGHT}
         decelerationRate="fast"
         overScrollMode="never"
-        onScrollBeginDrag={() => { isDragging.current = true; }}
+        onScrollBeginDrag={() => {
+          isDragging.current = true;
+        }}
         onScrollEndDrag={handleScrollEnd}
         onMomentumScrollEnd={handleScrollEnd}
         contentContainerStyle={styles.scrollContent}
@@ -118,6 +120,8 @@ const WheelColumn: React.FC<{
     </View>
   );
 });
+
+WheelColumn.displayName = 'WheelColumn';
 
 export const DatePickerModal: React.FC<DatePickerModalProps> = ({
   visible,
@@ -193,12 +197,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
             onChange={setMonth}
             format={MONTH_FORMAT}
           />
-          <WheelColumn
-            data={validDays}
-            selectedValue={day}
-            onChange={setDay}
-            format={DAY_FORMAT}
-          />
+          <WheelColumn data={validDays} selectedValue={day} onChange={setDay} format={DAY_FORMAT} />
         </View>
       </View>
     </Modal>

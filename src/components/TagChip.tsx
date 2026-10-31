@@ -28,14 +28,7 @@ export const TagChip: React.FC<TagChipProps> = ({
       onPress={onPress}
       activeOpacity={0.7}
     >
-      <Text
-        style={[
-          styles.text,
-          selected && styles.textSelected,
-        ]}
-      >
-        {tag.name}
-      </Text>
+      <Text style={[styles.text, selected && styles.textSelected]}>{tag.name}</Text>
       {removable && (
         <TouchableOpacity
           style={styles.removeButton}

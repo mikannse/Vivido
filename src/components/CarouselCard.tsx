@@ -63,9 +63,7 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
             )
           ) : (
             <View style={styles.mediaPlaceholder}>
-              <Text style={styles.placeholderText}>
-                {contentPreview}
-              </Text>
+              <Text style={styles.placeholderText}>{contentPreview}</Text>
             </View>
           )}
           {orderedMedia.length > 1 && (

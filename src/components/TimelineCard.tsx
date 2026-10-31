@@ -46,13 +46,7 @@ const SingleMediaLayout = ({ uri, onPress }: { uri: string; onPress: () => void 
 );
 
 // Two images side by side
-const DuoMediaLayout = ({
-  media,
-  onPress,
-}: {
-  media: MediaItem[];
-  onPress: () => void;
-}) => (
+const DuoMediaLayout = ({ media, onPress }: { media: MediaItem[]; onPress: () => void }) => (
   <TouchableOpacity onPress={onPress} activeOpacity={0.95} style={styles.duoContainer}>
     <Image source={{ uri: media[0].uri }} style={styles.duoImage} contentFit="cover" />
     <Image source={{ uri: media[1].uri }} style={styles.duoImage} contentFit="cover" />
@@ -60,13 +54,7 @@ const DuoMediaLayout = ({
 );
 
 // Grid collage: 1 large + 2 small
-const CollageLayout = ({
-  media,
-  onPress,
-}: {
-  media: MediaItem[];
-  onPress: () => void;
-}) => {
+const CollageLayout = ({ media, onPress }: { media: MediaItem[]; onPress: () => void }) => {
   const mainImage = media[0];
   const subImages = media.slice(1, 3);
 

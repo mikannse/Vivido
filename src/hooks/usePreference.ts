@@ -11,10 +11,7 @@ import { getPreferenceSync, setPreference } from '../services/preferences';
  * @param key 偏好键，遵循 `pref.<域>.<项>` 规范（见 PREF_KEYS）
  * @param fallback 无持久化值时的默认值
  */
-export function usePreference<T extends string>(
-  key: string,
-  fallback: T
-): [T, (next: T) => void] {
+export function usePreference<T extends string>(key: string, fallback: T): [T, (next: T) => void] {
   const [value, setValue] = useState<T>(() => getPreferenceSync(key, fallback));
 
   const update = useCallback(
@@ -22,7 +19,7 @@ export function usePreference<T extends string>(
       setValue(next);
       void setPreference(key, next);
     },
-    [key]
+    [key],
   );
 
   return [value, update];

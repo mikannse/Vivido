@@ -27,7 +27,20 @@ const TIME_FILTER_LABELS = {
   month: '最近 1 个月',
 } as const;
 
-const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+const MONTHS = [
+  '1月',
+  '2月',
+  '3月',
+  '4月',
+  '5月',
+  '6月',
+  '7月',
+  '8月',
+  '9月',
+  '10月',
+  '11月',
+  '12月',
+];
 
 export const DiscoveryScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -61,7 +74,7 @@ export const DiscoveryScreen: React.FC = () => {
   useFocusEffect(
     useCallback(() => {
       refresh();
-    }, [refresh])
+    }, [refresh]),
   );
 
   const handleBack = () => {
@@ -197,7 +210,8 @@ export const DiscoveryScreen: React.FC = () => {
                   activeOpacity={0.7}
                 >
                   <Text style={styles.filterPillText}>
-                    标签: {selectedTags.map(tagId => tags.find(t => t.id === tagId)?.name).join(', ')}
+                    标签:{' '}
+                    {selectedTags.map((tagId) => tags.find((t) => t.id === tagId)?.name).join(', ')}
                   </Text>
                   <Text style={styles.filterPillClose}>×</Text>
                 </TouchableOpacity>
@@ -303,17 +317,11 @@ export const DiscoveryScreen: React.FC = () => {
           <View style={styles.monthPickerModal}>
             <Text style={styles.monthPickerTitle}>选择月份</Text>
             <View style={styles.yearRow}>
-              <TouchableOpacity
-                onPress={() => setTempYear(tempYear - 1)}
-                style={styles.yearButton}
-              >
+              <TouchableOpacity onPress={() => setTempYear(tempYear - 1)} style={styles.yearButton}>
                 <Text style={styles.yearButtonText}>◀</Text>
               </TouchableOpacity>
               <Text style={styles.yearText}>{tempYear}年</Text>
-              <TouchableOpacity
-                onPress={() => setTempYear(tempYear + 1)}
-                style={styles.yearButton}
-              >
+              <TouchableOpacity onPress={() => setTempYear(tempYear + 1)} style={styles.yearButton}>
                 <Text style={styles.yearButtonText}>▶</Text>
               </TouchableOpacity>
             </View>
@@ -321,10 +329,7 @@ export const DiscoveryScreen: React.FC = () => {
               {MONTHS.map((month, index) => (
                 <TouchableOpacity
                   key={month}
-                  style={[
-                    styles.monthButton,
-                    tempMonth === index + 1 && styles.monthButtonActive,
-                  ]}
+                  style={[styles.monthButton, tempMonth === index + 1 && styles.monthButtonActive]}
                   onPress={() => setTempMonth(index + 1)}
                 >
                   <Text
@@ -338,10 +343,7 @@ export const DiscoveryScreen: React.FC = () => {
                 </TouchableOpacity>
               ))}
             </View>
-            <TouchableOpacity
-              style={styles.confirmButton}
-              onPress={confirmMonthFilter}
-            >
+            <TouchableOpacity style={styles.confirmButton} onPress={confirmMonthFilter}>
               <Text style={styles.confirmButtonText}>确定</Text>
             </TouchableOpacity>
           </View>

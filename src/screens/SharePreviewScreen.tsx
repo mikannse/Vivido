@@ -298,15 +298,17 @@ export const SharePreviewScreen: React.FC = () => {
             {(imagesTruncated || hasNonImageMedia) && (
               <View style={styles.cardTruncationWarnings}>
                 {imagesTruncated && (
-                  <Text style={styles.truncateHint}>
-                    +{totalImages - MAX_IMAGES} 张图片未展示
-                  </Text>
+                  <Text style={styles.truncateHint}>+{totalImages - MAX_IMAGES} 张图片未展示</Text>
                 )}
                 {hasNonImageMedia && (
                   <Text style={styles.truncateHint}>
-                    含 {nonImageMedia.length} 个{nonImageMedia.some(m => m.type === 'video') ? '视频' : ''}
-                    {nonImageMedia.some(m => m.type === 'video') && nonImageMedia.some(m => m.type === 'audio') ? '、' : ''}
-                    {nonImageMedia.some(m => m.type === 'audio') ? '语音' : ''}，未包含在长图中
+                    含 {nonImageMedia.length} 个
+                    {nonImageMedia.some((m) => m.type === 'video') ? '视频' : ''}
+                    {nonImageMedia.some((m) => m.type === 'video') &&
+                    nonImageMedia.some((m) => m.type === 'audio')
+                      ? '、'
+                      : ''}
+                    {nonImageMedia.some((m) => m.type === 'audio') ? '语音' : ''}，未包含在长图中
                   </Text>
                 )}
               </View>
@@ -352,7 +354,11 @@ export const SharePreviewScreen: React.FC = () => {
             )}
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.actionButton, styles.shareButton, busy !== null && styles.actionDisabled]}
+            style={[
+              styles.actionButton,
+              styles.shareButton,
+              busy !== null && styles.actionDisabled,
+            ]}
             onPress={handleShare}
             disabled={busy !== null}
             activeOpacity={0.85}

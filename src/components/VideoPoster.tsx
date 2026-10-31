@@ -21,7 +21,7 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
 }) => {
   const shouldGenerateThumbnail =
     enableGeneratedThumbnail && !thumbnailUri && Boolean(videoUri) && Platform.OS !== 'web';
-  const player = useVideoPlayer(shouldGenerateThumbnail ? videoUri ?? null : null);
+  const player = useVideoPlayer(shouldGenerateThumbnail ? (videoUri ?? null) : null);
   const [generatedThumbnail, setGeneratedThumbnail] = useState<SharedRefType<'image'> | null>(null);
   const generatedThumbnailRef = useRef<SharedRefType<'image'> | null>(null);
 

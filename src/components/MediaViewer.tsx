@@ -45,11 +45,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => 
           activeOpacity={0.9}
           style={styles.singleImageWrapper}
         >
-          <Image
-            source={{ uri: images[0].uri }}
-            style={styles.singleImage}
-            contentFit="cover"
-          />
+          <Image source={{ uri: images[0].uri }} style={styles.singleImage} contentFit="cover" />
         </TouchableOpacity>
       );
     }
@@ -64,11 +60,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => 
               activeOpacity={0.9}
               style={styles.twoImageWrapper}
             >
-              <Image
-                source={{ uri: item.uri }}
-                style={styles.twoImage}
-                contentFit="cover"
-              />
+              <Image source={{ uri: item.uri }} style={styles.twoImage} contentFit="cover" />
             </TouchableOpacity>
           ))}
         </View>
@@ -85,11 +77,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => 
             activeOpacity={0.9}
             style={index === 0 ? styles.gridImageLarge : styles.gridImageSmall}
           >
-            <Image
-              source={{ uri: item.uri }}
-              style={styles.gridImage}
-              contentFit="cover"
-            />
+            <Image source={{ uri: item.uri }} style={styles.gridImage} contentFit="cover" />
             {index === 3 && images.length > 4 && (
               <View style={styles.moreOverlay}>
                 <Text style={styles.moreText}>+{images.length - 4}</Text>
@@ -112,10 +100,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => 
           activeOpacity={0.9}
           style={styles.videoWrapper}
         >
-          <VideoPoster
-            thumbnailUri={item.thumbnail}
-            style={styles.videoThumbnail}
-          />
+          <VideoPoster thumbnailUri={item.thumbnail} style={styles.videoThumbnail} />
         </TouchableOpacity>
       );
     });

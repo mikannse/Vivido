@@ -20,18 +20,13 @@ function WebNotSupported() {
   return (
     <View style={styles.errorContainer}>
       <Text style={styles.errorTitle}>Web 版本暂不可用</Text>
-      <Text style={styles.errorText}>
-        请使用 Expo Go 应用扫描二维码访问
-      </Text>
+      <Text style={styles.errorText}>请使用 Expo Go 应用扫描二维码访问</Text>
     </View>
   );
 }
 
 // Error Boundary to catch render errors gracefully
-class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean }
-> {
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
   constructor(props: { children: React.ReactNode }) {
     super(props);
     this.state = { hasError: false };
@@ -66,9 +61,9 @@ export default function App() {
   const [isWeb, setIsWeb] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
   const [fontsLoaded] = useFonts({
-    'LXGWWenKaiLite': require('./assets/LXGWWenKaiLite-Regular.ttf'),
-    'PlayfairDisplay': require('./assets/PlayfairDisplay-VariableFont_wght.ttf'),
-    'SmileySans': require('./assets/SmileySans-Oblique.ttf'),
+    LXGWWenKaiLite: require('./assets/LXGWWenKaiLite-Regular.ttf'),
+    PlayfairDisplay: require('./assets/PlayfairDisplay-VariableFont_wght.ttf'),
+    SmileySans: require('./assets/SmileySans-Oblique.ttf'),
   });
 
   const retryInit = () => {

@@ -12,9 +12,7 @@ export const formatLocalDateKey = (value: Date | number): string => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-export const getDateRangeForKey = (
-  value: string
-): { start: number; end: number } | null => {
+export const getDateRangeForKey = (value: string): { start: number; end: number } | null => {
   const parsed = parseDateInputValue(value);
   if (parsed === null) {
     return null;
@@ -35,7 +33,7 @@ export const getDateRangeForKey = (
 
 export const parseDateInputValue = (
   value: string,
-  referenceTimestamp: number = Date.now()
+  referenceTimestamp: number = Date.now(),
 ): number | null => {
   const match = value.trim().match(DATE_INPUT_PATTERN);
 
@@ -55,7 +53,7 @@ export const parseDateInputValue = (
     referenceDate.getHours(),
     referenceDate.getMinutes(),
     referenceDate.getSeconds(),
-    referenceDate.getMilliseconds()
+    referenceDate.getMilliseconds(),
   );
 
   if (
@@ -102,10 +100,7 @@ const startOfWeekMonday = (date: Date): number => {
  * 用于首页时间线的分隔线。纯本地日历计算，无第三方依赖。
  * “本周/上周”按自然周划分（周一为起点），而非“最近 7 天”。
  */
-export const getRelativeTimeGroup = (
-  timestamp: number,
-  now: number = Date.now()
-): string => {
+export const getRelativeTimeGroup = (timestamp: number, now: number = Date.now()): string => {
   const today = new Date(now);
   const target = new Date(timestamp);
 
@@ -122,12 +117,10 @@ export const getRelativeTimeGroup = (
 
   const sameYear = target.getFullYear() === today.getFullYear();
   const monthDiff =
-    (today.getFullYear() - target.getFullYear()) * 12 +
-    (today.getMonth() - target.getMonth());
+    (today.getFullYear() - target.getFullYear()) * 12 + (today.getMonth() - target.getMonth());
 
   if (monthDiff === 0) return '本月';
   if (monthDiff === 1) return '上个月';
   if (sameYear) return `${target.getMonth() + 1}月`;
   return `${target.getFullYear()}年${target.getMonth() + 1}月`;
 };
-

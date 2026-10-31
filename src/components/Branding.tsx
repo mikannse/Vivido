@@ -17,16 +17,7 @@ export const BrandGlow = ({
 }: {
   children: React.ReactNode;
   intensity?: number;
-}) => (
-  <View
-    style={[
-      styles.glowContainer,
-      { shadowOpacity: intensity },
-    ]}
-  >
-    {children}
-  </View>
-);
+}) => <View style={[styles.glowContainer, { shadowOpacity: intensity }]}>{children}</View>;
 
 // Gold accent badge
 export const GoldBadge = ({ text }: { text: string }) => (

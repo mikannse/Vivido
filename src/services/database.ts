@@ -63,7 +63,7 @@ const ensureDraftTable = async (): Promise<void> => {
 
   // SQLite cannot ALTER TABLE ADD FOREIGN KEY; migrate via table rebuild if needed
   const fkList = await db.getAllAsync<{ table: string; from: string }>(
-    "PRAGMA foreign_key_list('drafts')"
+    "PRAGMA foreign_key_list('drafts')",
   );
   const hasFk = fkList.some((fk) => fk.from === 'diaryId' && fk.table === 'diaries');
 
@@ -106,29 +106,26 @@ const runIntegrityCheck = async (): Promise<void> => {
   try {
     // Verify the database file is not corrupted (lightweight check)
     const integrityResult = await db.getFirstAsync<{ integrity_check: string }>(
-      'PRAGMA integrity_check'
+      'PRAGMA integrity_check',
     );
     if (integrityResult && integrityResult.integrity_check !== 'ok') {
-      console.error('[DB Integrity] Database corruption detected:', integrityResult.integrity_check);
+      console.error(
+        '[DB Integrity] Database corruption detected:',
+        integrityResult.integrity_check,
+      );
     }
 
     // Clean up orphaned drafts: drafts referencing diaries that no longer exist
     await db.runAsync(
-      'DELETE FROM drafts WHERE diaryId IS NOT NULL AND diaryId NOT IN (SELECT id FROM diaries)'
+      'DELETE FROM drafts WHERE diaryId IS NOT NULL AND diaryId NOT IN (SELECT id FROM diaries)',
     );
 
     // Clean up orphaned media: media referencing diaries that no longer exist
-    await db.runAsync(
-      'DELETE FROM media WHERE diaryId NOT IN (SELECT id FROM diaries)'
-    );
+    await db.runAsync('DELETE FROM media WHERE diaryId NOT IN (SELECT id FROM diaries)');
 
     // Clean up orphaned diary_tags: tags referencing diaries or tags that no longer exist
-    await db.runAsync(
-      'DELETE FROM diary_tags WHERE diaryId NOT IN (SELECT id FROM diaries)'
-    );
-    await db.runAsync(
-      'DELETE FROM diary_tags WHERE tagId NOT IN (SELECT id FROM tags)'
-    );
+    await db.runAsync('DELETE FROM diary_tags WHERE diaryId NOT IN (SELECT id FROM diaries)');
+    await db.runAsync('DELETE FROM diary_tags WHERE tagId NOT IN (SELECT id FROM tags)');
   } catch (error) {
     console.error('[DB Integrity] Failed to run integrity check:', error);
   }
@@ -184,7 +181,7 @@ const ensureSchemaVersion = async (): Promise<void> => {
   `);
 
   const row = await db.getFirstAsync<{ version: number }>(
-    'SELECT version FROM schema_version ORDER BY version DESC LIMIT 1'
+    'SELECT version FROM schema_version ORDER BY version DESC LIMIT 1',
   );
 
   const currentVersion = row?.version ?? 0;
@@ -192,7 +189,7 @@ const ensureSchemaVersion = async (): Promise<void> => {
   if (currentVersion === 0) {
     await db.runAsync(
       'INSERT INTO schema_version (version, description, appliedAt) VALUES (?, ?, ?)',
-      [SCHEMA_VERSION, 'Initial schema', Date.now()]
+      [SCHEMA_VERSION, 'Initial schema', Date.now()],
     );
   } else if (currentVersion < SCHEMA_VERSION) {
     for (let v = currentVersion + 1; v <= SCHEMA_VERSION; v++) {
@@ -204,7 +201,7 @@ const ensureSchemaVersion = async (): Promise<void> => {
       }
       await db.runAsync(
         'INSERT INTO schema_version (version, description, appliedAt) VALUES (?, ?, ?)',
-        [v, `Migration to version ${v}`, Date.now()]
+        [v, `Migration to version ${v}`, Date.now()],
       );
     }
   }
@@ -214,7 +211,7 @@ export const getSchemaVersion = async (): Promise<number> => {
   if (!db) throw new Error('Database not initialized');
 
   const row = await db.getFirstAsync<{ version: number }>(
-    'SELECT version FROM schema_version ORDER BY version DESC LIMIT 1'
+    'SELECT version FROM schema_version ORDER BY version DESC LIMIT 1',
   );
 
   return row?.version ?? 0;
@@ -227,10 +224,12 @@ export const createTag = async (name: string, color: string = '#c47030'): Promis
   const id = generateId();
   const createdAt = Date.now();
 
-  await db.runAsync(
-    'INSERT INTO tags (id, name, color, createdAt) VALUES (?, ?, ?, ?)',
-    [id, name, color, createdAt]
-  );
+  await db.runAsync('INSERT INTO tags (id, name, color, createdAt) VALUES (?, ?, ?, ?)', [
+    id,
+    name,
+    color,
+    createdAt,
+  ]);
 
   return { id, name, color, createdAt };
 };
@@ -251,19 +250,16 @@ export const deleteTag = async (id: string): Promise<void> => {
 export const addTagToDiary = async (diaryId: string, tagId: string): Promise<void> => {
   if (!db) throw new Error('Database not initialized');
 
-  await db.runAsync(
-    'INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)',
-    [diaryId, tagId]
-  );
+  await db.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
+    diaryId,
+    tagId,
+  ]);
 };
 
 export const removeTagFromDiary = async (diaryId: string, tagId: string): Promise<void> => {
   if (!db) throw new Error('Database not initialized');
 
-  await db.runAsync(
-    'DELETE FROM diary_tags WHERE diaryId = ? AND tagId = ?',
-    [diaryId, tagId]
-  );
+  await db.runAsync('DELETE FROM diary_tags WHERE diaryId = ? AND tagId = ?', [diaryId, tagId]);
 };
 
 export const getTagsForDiary = async (diaryId: string): Promise<Tag[]> => {
@@ -273,7 +269,7 @@ export const getTagsForDiary = async (diaryId: string): Promise<Tag[]> => {
     `SELECT t.* FROM tags t
      INNER JOIN diary_tags dt ON t.id = dt.tagId
      WHERE dt.diaryId = ?`,
-    [diaryId]
+    [diaryId],
   );
 };
 
@@ -282,7 +278,7 @@ export const getDiariesByTag = async (tagId: string): Promise<string[]> => {
 
   const rows = await db.getAllAsync<{ diaryId: string }>(
     'SELECT diaryId FROM diary_tags WHERE tagId = ?',
-    [tagId]
+    [tagId],
   );
   return rows.map((r) => r.diaryId);
 };
@@ -296,7 +292,7 @@ const getTagsForDiaries = async (diaryIds: string[]): Promise<Map<string, Tag[]>
     `SELECT t.*, dt.diaryId FROM tags t
      INNER JOIN diary_tags dt ON t.id = dt.tagId
      WHERE dt.diaryId IN (${placeholders})`,
-    diaryIds
+    diaryIds,
   );
 
   const map = new Map<string, Tag[]>();
@@ -312,12 +308,10 @@ const getTagsForDiaries = async (diaryIds: string[]): Promise<Map<string, Tag[]>
 export const getAllDiaries = async (): Promise<DiaryEntry[]> => {
   if (!db) throw new Error('Database not initialized');
 
-  const diaries = await db.getAllAsync<DiaryRow>(
-    'SELECT * FROM diaries ORDER BY createdAt DESC'
-  );
+  const diaries = await db.getAllAsync<DiaryRow>('SELECT * FROM diaries ORDER BY createdAt DESC');
 
   const mediaRows = await db.getAllAsync<MediaRow>(
-    'SELECT * FROM media ORDER BY diaryId ASC, position ASC, rowid ASC'
+    'SELECT * FROM media ORDER BY diaryId ASC, position ASC, rowid ASC',
   );
 
   const diaryIds = diaries.map((d) => d.id);
@@ -350,20 +344,20 @@ export const getAllDiaries = async (): Promise<DiaryEntry[]> => {
 export const getDiariesPaginated = async (
   limit: number,
   offset: number,
-  mediaLimitPerDiary: number = 10
+  mediaLimitPerDiary: number = 10,
 ): Promise<{ diaries: DiaryEntry[]; total: number }> => {
   if (!db) throw new Error('Database not initialized');
 
   // Get total count for pagination indicator
   const countResult = await db.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) as count FROM diaries'
+    'SELECT COUNT(*) as count FROM diaries',
   );
   const total = countResult?.count ?? 0;
 
   // Get paginated diaries
   const diaries = await db.getAllAsync<DiaryRow>(
     'SELECT * FROM diaries ORDER BY createdAt DESC LIMIT ? OFFSET ?',
-    [limit, offset]
+    [limit, offset],
   );
 
   if (diaries.length === 0) {
@@ -380,7 +374,7 @@ export const getDiariesPaginated = async (
     `SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.diaryId ORDER BY m.position ASC, m.rowid ASC) as rowNum
      FROM media m
      WHERE m.diaryId IN (${mediaPlaceholders})`,
-    diaryIds
+    diaryIds,
   );
 
   const mediaByDiaryId = new Map<string, MediaItem[]>();
@@ -412,16 +406,13 @@ export const getDiariesPaginated = async (
 export const getDiaryById = async (id: string): Promise<DiaryEntry | null> => {
   if (!db) throw new Error('Database not initialized');
 
-  const diary = await db.getFirstAsync<DiaryRow>(
-    'SELECT * FROM diaries WHERE id = ?',
-    [id]
-  );
+  const diary = await db.getFirstAsync<DiaryRow>('SELECT * FROM diaries WHERE id = ?', [id]);
 
   if (!diary) return null;
 
   const media = await db.getAllAsync<MediaItem>(
     'SELECT * FROM media WHERE diaryId = ? ORDER BY position ASC, rowid ASC',
-    [id]
+    [id],
   );
 
   const tags = await getTagsForDiary(id);
@@ -432,14 +423,14 @@ export const getDiaryById = async (id: string): Promise<DiaryEntry | null> => {
 // Get adjacent diary IDs (previous and next) for navigation
 // Optimized: uses LIMIT 1 instead of loading all IDs into memory
 export const getAdjacentDiaryIds = async (
-  diaryId: string
+  diaryId: string,
 ): Promise<{ prevId: string | null; nextId: string | null }> => {
   if (!db) throw new Error('Database not initialized');
 
   // Get the createdAt of the current diary
   const current = await db.getFirstAsync<{ createdAt: number }>(
     'SELECT createdAt FROM diaries WHERE id = ?',
-    [diaryId]
+    [diaryId],
   );
 
   if (!current) {
@@ -450,14 +441,14 @@ export const getAdjacentDiaryIds = async (
   // Ordered ASC so we get the closest older entry
   const prev = await db.getFirstAsync<{ id: string }>(
     'SELECT id FROM diaries WHERE createdAt > ? ORDER BY createdAt ASC LIMIT 1',
-    [current.createdAt]
+    [current.createdAt],
   );
 
   // nextId: newer diary (createdAt < current, i.e., lower timestamp = newer in time)
   // Ordered DESC so we get the closest newer entry
   const next = await db.getFirstAsync<{ id: string }>(
     'SELECT id FROM diaries WHERE createdAt < ? ORDER BY createdAt DESC LIMIT 1',
-    [current.createdAt]
+    [current.createdAt],
   );
 
   return { prevId: prev?.id ?? null, nextId: next?.id ?? null };
@@ -479,7 +470,7 @@ const buildDiscoveryWhereClause = (
   timeFilter: TimeFilter,
   selectedDate?: string | null,
   monthFilter?: MonthFilter | null,
-  options?: DiscoveryWhereOptions
+  options?: DiscoveryWhereOptions,
 ): { whereSql: string; params: (string | number)[] } => {
   let whereSql = ' WHERE 1=1';
   const params: (string | number)[] = [];
@@ -532,7 +523,7 @@ export const searchDiaries = async (
   tagIds: string[],
   timeFilter: TimeFilter,
   selectedDate?: string | null,
-  monthFilter?: MonthFilter | null
+  monthFilter?: MonthFilter | null,
 ): Promise<DiaryEntry[]> => {
   if (!db) throw new Error('Database not initialized');
 
@@ -541,20 +532,21 @@ export const searchDiaries = async (
     tagIds,
     timeFilter,
     selectedDate,
-    monthFilter
+    monthFilter,
   );
   const diaries = await db.getAllAsync<DiaryRow>(
     `SELECT * FROM diaries${whereSql} ORDER BY createdAt DESC`,
-    params
+    params,
   );
 
   const diaryIds = diaries.map((d) => d.id);
-  const mediaRows = diaryIds.length > 0
-    ? await db.getAllAsync<MediaRow>(
-        `SELECT * FROM media WHERE diaryId IN (${diaryIds.map(() => '?').join(',')}) ORDER BY diaryId ASC, position ASC`,
-        diaryIds
-      )
-    : [];
+  const mediaRows =
+    diaryIds.length > 0
+      ? await db.getAllAsync<MediaRow>(
+          `SELECT * FROM media WHERE diaryId IN (${diaryIds.map(() => '?').join(',')}) ORDER BY diaryId ASC, position ASC`,
+          diaryIds,
+        )
+      : [];
 
   const tagsMap = await getTagsForDiaries(diaryIds);
 
@@ -584,7 +576,7 @@ export const getWordFrequency = async (
   tagIds: string[] = [],
   _timeFilter?: TimeFilter,
   _selectedDate?: string | null,
-  _monthFilter?: MonthFilter | null
+  _monthFilter?: MonthFilter | null,
 ): Promise<Map<string, WordCount>> => {
   if (!db) throw new Error('Database not initialized');
 
@@ -595,9 +587,12 @@ export const getWordFrequency = async (
   startDate.setHours(0, 0, 0, 0);
 
   const { whereSql: baseWhereSql, params } = buildDiscoveryWhereClause(
-    query, tagIds, 'all',
-    undefined, undefined,
-    { disableTimeFilter: true, disableDateFilter: true, disableMonthFilter: true }
+    query,
+    tagIds,
+    'all',
+    undefined,
+    undefined,
+    { disableTimeFilter: true, disableDateFilter: true, disableMonthFilter: true },
   );
 
   let whereSql = baseWhereSql;
@@ -606,7 +601,7 @@ export const getWordFrequency = async (
 
   const diaries = await db.getAllAsync<{ content: string }>(
     `SELECT content FROM diaries${whereSql}`,
-    params
+    params,
   );
 
   // 分词/词频启发式收敛在 utils/wordcloud（零依赖、无 AI），不外溢到组件
@@ -625,21 +620,21 @@ export const createDiary = async (entry: DiaryEntry): Promise<void> => {
   await db.withTransactionAsync(async () => {
     await db!.runAsync(
       'INSERT INTO diaries (id, title, content, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)',
-      [entry.id, entry.title, entry.content, entry.createdAt, entry.updatedAt]
+      [entry.id, entry.title, entry.content, entry.createdAt, entry.updatedAt],
     );
 
     for (const media of entry.media) {
       await db!.runAsync(
         'INSERT INTO media (id, diaryId, type, uri, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?)',
-        [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0]
+        [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0],
       );
     }
 
     for (const tag of entry.tags) {
-      await db!.runAsync(
-        'INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)',
-        [entry.id, tag.id]
-      );
+      await db!.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
+        entry.id,
+        tag.id,
+      ]);
     }
   });
 };
@@ -650,7 +645,7 @@ export const updateDiary = async (entry: DiaryEntry): Promise<void> => {
   await db.withTransactionAsync(async () => {
     await db!.runAsync(
       'UPDATE diaries SET title = ?, content = ?, createdAt = ?, updatedAt = ? WHERE id = ?',
-      [entry.title, entry.content, entry.createdAt, entry.updatedAt, entry.id]
+      [entry.title, entry.content, entry.createdAt, entry.updatedAt, entry.id],
     );
 
     await db!.runAsync('DELETE FROM media WHERE diaryId = ?', [entry.id]);
@@ -658,17 +653,17 @@ export const updateDiary = async (entry: DiaryEntry): Promise<void> => {
     for (const media of entry.media) {
       await db!.runAsync(
         'INSERT INTO media (id, diaryId, type, uri, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?)',
-        [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0]
+        [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0],
       );
     }
 
     await db!.runAsync('DELETE FROM diary_tags WHERE diaryId = ?', [entry.id]);
 
     for (const tag of entry.tags) {
-      await db!.runAsync(
-        'INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)',
-        [entry.id, tag.id]
-      );
+      await db!.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
+        entry.id,
+        tag.id,
+      ]);
     }
   });
 };
@@ -695,30 +690,32 @@ export const replaceAllData = async (entries: DiaryEntry[], tags: Tag[]): Promis
     await db!.runAsync('DELETE FROM tags');
 
     for (const tag of tags) {
-      await db!.runAsync(
-        'INSERT INTO tags (id, name, color, createdAt) VALUES (?, ?, ?, ?)',
-        [tag.id, tag.name, tag.color, tag.createdAt]
-      );
+      await db!.runAsync('INSERT INTO tags (id, name, color, createdAt) VALUES (?, ?, ?, ?)', [
+        tag.id,
+        tag.name,
+        tag.color,
+        tag.createdAt,
+      ]);
     }
 
     for (const entry of entries) {
       await db!.runAsync(
         'INSERT INTO diaries (id, title, content, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)',
-        [entry.id, entry.title, entry.content, entry.createdAt, entry.updatedAt]
+        [entry.id, entry.title, entry.content, entry.createdAt, entry.updatedAt],
       );
 
       for (const media of entry.media) {
         await db!.runAsync(
           'INSERT INTO media (id, diaryId, type, uri, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?)',
-          [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0]
+          [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0],
         );
       }
 
       for (const tag of entry.tags) {
-        await db!.runAsync(
-          'INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)',
-          [entry.id, tag.id]
-        );
+        await db!.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
+          entry.id,
+          tag.id,
+        ]);
       }
     }
   });
@@ -728,7 +725,7 @@ export const cleanupUnusedTags = async (): Promise<number> => {
   if (!db) throw new Error('Database not initialized');
 
   const result = await db.runAsync(
-    'DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tagId FROM diary_tags)'
+    'DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tagId FROM diary_tags)',
   );
 
   return result.changes ?? 0;
@@ -760,7 +757,7 @@ export const saveDraft = async (draft: Draft): Promise<void> => {
       JSON.stringify(draft.media),
       JSON.stringify(draft.tags),
       draft.updatedAt,
-    ]
+    ],
   );
 };
 

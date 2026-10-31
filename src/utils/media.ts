@@ -53,7 +53,9 @@ export const isGif = (item: Pick<MediaItem, 'uri' | 'fileName' | 'mimeType'>): b
 };
 
 // Get media file extension, with special handling for GIF
-export const getMediaFileExtension = (item: Pick<MediaItem, 'type' | 'uri' | 'fileName' | 'mimeType'>): string => {
+export const getMediaFileExtension = (
+  item: Pick<MediaItem, 'type' | 'uri' | 'fileName' | 'mimeType'>,
+): string => {
   // Check for GIF first
   if (isGif(item)) return 'gif';
 

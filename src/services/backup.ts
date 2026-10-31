@@ -132,7 +132,8 @@ const parseBackupManifest = (rawContent: string): BackupManifest => {
   return {
     version: parsed.version,
     schemaVersion,
-    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date(0).toISOString(),
+    exportedAt:
+      typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date(0).toISOString(),
     appVersion: parsed.appVersion || APP_VERSION,
     tags: parsedTags.map(normalizeTag),
     diaries: parsed.diaries.map((diary) => {
@@ -187,7 +188,7 @@ const parseBackupManifest = (rawContent: string): BackupManifest => {
 };
 
 export const exportBackup = async (
-  onProgress?: (current: number, total: number, stage: string) => void
+  onProgress?: (current: number, total: number, stage: string) => void,
 ): Promise<{
   uri: string;
   diaryCount: number;
@@ -239,7 +240,9 @@ export const exportBackup = async (
           type: media.type,
           relativePath: `${BACKUP_MEDIA_FOLDER}/${fileName}`,
           mimeType,
-          thumbnailRelativePath: media.thumbnail ? `${BACKUP_MEDIA_FOLDER}/${media.id}_thumb.${ext}` : undefined,
+          thumbnailRelativePath: media.thumbnail
+            ? `${BACKUP_MEDIA_FOLDER}/${media.id}_thumb.${ext}`
+            : undefined,
           position: media.position,
         };
       }),
@@ -297,7 +300,7 @@ export const exportBackup = async (
   onProgress?.(processedCount, totalMediaItems, '正在写入 manifest...');
   await writeAsStringAsync(
     `${tempDir}${BACKUP_MANIFEST_NAME}`,
-    JSON.stringify(manifestData, null, 2)
+    JSON.stringify(manifestData, null, 2),
   );
 
   onProgress?.(processedCount, totalMediaItems, '正在生成压缩文件...');
@@ -325,7 +328,9 @@ export const exportBackup = async (
     }
 
     if (failedFiles.length > 0) {
-      throw new Error(`部分媒体文件导出失败，共 ${failedFiles.length} 个:\n${failedFiles.join('\n')}`);
+      throw new Error(
+        `部分媒体文件导出失败，共 ${failedFiles.length} 个:\n${failedFiles.join('\n')}`,
+      );
     }
 
     return {
@@ -351,7 +356,7 @@ export const exportBackup = async (
 };
 
 export const importBackup = async (
-  onProgress?: (current: number, total: number, stage: string) => void
+  onProgress?: (current: number, total: number, stage: string) => void,
 ): Promise<{
   diaryCount: number;
   mediaCount: number;
@@ -405,14 +410,14 @@ export const importBackup = async (
     // Validate schema version
     if (manifest.schemaVersion > SCHEMA_VERSION) {
       throw new BackupSchemaTooNewError(
-        `备份 schema 版本 (${manifest.schemaVersion}) 高于当前应用支持的版本 (${SCHEMA_VERSION})，请升级应用后重试`
+        `备份 schema 版本 (${manifest.schemaVersion}) 高于当前应用支持的版本 (${SCHEMA_VERSION})，请升级应用后重试`,
       );
     }
 
     // Validate app version (warn but don't block for older backups)
     if (compareVersions(manifest.appVersion, APP_VERSION) > 0) {
       throw new BackupAppVersionMismatchError(
-        `备份来自更新的应用版本 (${manifest.appVersion})，当前版本为 ${APP_VERSION}，请升级应用后重试`
+        `备份来自更新的应用版本 (${manifest.appVersion})，当前版本为 ${APP_VERSION}，请升级应用后重试`,
       );
     }
 
@@ -460,7 +465,9 @@ export const importBackup = async (
           }
 
           // Generate new filename to avoid conflicts
-          const ext = getExtensionFromValue(entryName) ?? (media.type === 'video' ? 'mp4' : media.type === 'audio' ? 'm4a' : 'jpg');
+          const ext =
+            getExtensionFromValue(entryName) ??
+            (media.type === 'video' ? 'mp4' : media.type === 'audio' ? 'm4a' : 'jpg');
           const newFileName = `${generateId()}.${ext}`;
           const destPath = `${mediaDestDir}${newFileName}`;
 
@@ -622,9 +629,8 @@ export const estimateBackupSize = async (): Promise<BackupEstimate> => {
     }
   }
 
-  const estimatedDurationMs = mediaBytes > 0
-    ? Math.ceil((mediaBytes / ESTIMATED_BYTES_PER_SECOND) * 1000)
-    : 0;
+  const estimatedDurationMs =
+    mediaBytes > 0 ? Math.ceil((mediaBytes / ESTIMATED_BYTES_PER_SECOND) * 1000) : 0;
 
   return {
     mediaBytes,

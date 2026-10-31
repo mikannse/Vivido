@@ -17,7 +17,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { DatePickerModal } from '../components/DatePickerModal';
 import { RootStackParamList, DiaryEntry, MediaItem, Tag } from '../types';
-import { getDiaryById, createDiary, updateDiary, saveDraft, getDraft, deleteDraft, Draft } from '../services/database';
+import {
+  getDiaryById,
+  createDiary,
+  updateDiary,
+  saveDraft,
+  getDraft,
+  deleteDraft,
+  Draft,
+} from '../services/database';
 import { saveMedia, deleteMedia, deleteDiaryMedia, MEDIA_DIR_PATH } from '../services/storage';
 import { generateId } from '../utils/uuid';
 import { MediaPicker } from '../components/MediaPicker';
@@ -149,7 +157,19 @@ export const EditorScreen: React.FC = () => {
       const hasContent = !!(title.trim() || content.trim() || media.length > 0);
       setHasUnsavedChanges(hasContent);
     }
-  }, [title, content, date, media, tags, originalMedia, initialTitle, initialContent, initialDate, initialTags, isEditing]);
+  }, [
+    title,
+    content,
+    date,
+    media,
+    tags,
+    originalMedia,
+    initialTitle,
+    initialContent,
+    initialDate,
+    initialTags,
+    isEditing,
+  ]);
 
   // Listen for navigation events to detect back gesture/button
   useEffect(() => {
@@ -170,7 +190,13 @@ export const EditorScreen: React.FC = () => {
     return unsubscribe;
   }, [navigation, hasUnsavedChanges, isSaving]);
 
-  const checkDraft = async (compareWith?: { title: string; content: string; date: string; media: MediaItem[]; tags: Tag[] }) => {
+  const checkDraft = async (compareWith?: {
+    title: string;
+    content: string;
+    date: string;
+    media: MediaItem[];
+    tags: Tag[];
+  }) => {
     try {
       const draftId = getDraftId(diaryId);
       const draft = await getDraft(draftId);
@@ -367,10 +393,7 @@ export const EditorScreen: React.FC = () => {
     setIsSaving(true);
     const newlySavedUris: string[] = [];
     try {
-      const parsedCreatedAt = parseDateInputValue(
-        date,
-        isEditing ? initialCreatedAt : Date.now()
-      );
+      const parsedCreatedAt = parseDateInputValue(date, isEditing ? initialCreatedAt : Date.now());
 
       if (parsedCreatedAt === null) {
         setInvalidDateDialogVisible(true);
@@ -409,7 +432,7 @@ export const EditorScreen: React.FC = () => {
 
       if (isEditing) {
         const removedMedia = originalMedia.filter(
-          (om) => !savedMedia.some((sm) => sm.id === om.id)
+          (om) => !savedMedia.some((sm) => sm.id === om.id),
         );
         await updateDiary(entry);
         await deleteDiaryMedia(removedMedia);
@@ -459,9 +482,7 @@ export const EditorScreen: React.FC = () => {
     setShowDatePicker(false);
   };
 
-  const dateObj = parseDateInputValue(date)
-    ? new Date(parseDateInputValue(date)!)
-    : new Date();
+  const dateObj = parseDateInputValue(date) ? new Date(parseDateInputValue(date)!) : new Date();
 
   return (
     <SafeAreaView style={styles.mainContainer} edges={['top']}>
@@ -473,15 +494,10 @@ export const EditorScreen: React.FC = () => {
       >
         <View style={styles.contentContainer}>
           <View style={styles.header}>
-            <TouchableOpacity
-              style={styles.headerButton}
-              onPress={() => navigation.goBack()}
-            >
+            <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
               <Text style={styles.cancelText}>取消</Text>
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>
-              {isEditing ? '编辑日记' : '写日记'}
-            </Text>
+            <Text style={styles.headerTitle}>{isEditing ? '编辑日记' : '写日记'}</Text>
             <TouchableOpacity
               style={[styles.headerButton, styles.saveButton]}
               onPress={() => handleSave()}
@@ -504,10 +520,7 @@ export const EditorScreen: React.FC = () => {
           >
             {/* Date selector */}
             <View style={styles.dateRow}>
-              <TouchableOpacity
-                onPress={() => setShowDatePicker(true)}
-                activeOpacity={0.7}
-              >
+              <TouchableOpacity onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
                 <Text style={styles.dateText}>
                   {date} {getWeekDayLabel(date)}
                 </Text>
@@ -553,7 +566,11 @@ export const EditorScreen: React.FC = () => {
             {/* Media section */}
             <View style={styles.mediaSection}>
               <View style={styles.mediaButtonRow}>
-                <TouchableOpacity onPress={pickImage} activeOpacity={0.7} style={styles.mediaButtonFlex}>
+                <TouchableOpacity
+                  onPress={pickImage}
+                  activeOpacity={0.7}
+                  style={styles.mediaButtonFlex}
+                >
                   <Text style={styles.mediaLabel}>添加媒体</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -567,10 +584,7 @@ export const EditorScreen: React.FC = () => {
               <MediaPicker media={media} onMediaChange={setMedia} />
             </View>
 
-            <TagEditor
-              selectedTags={tags}
-              onTagsChange={setTags}
-            />
+            <TagEditor selectedTags={tags} onTagsChange={setTags} />
 
             <View style={styles.bottomPadding} />
           </ScrollView>
@@ -602,10 +616,16 @@ export const EditorScreen: React.FC = () => {
         visible={notFoundDialogVisible}
         title="提示"
         message="这篇日记不存在或已被删除"
-        buttons={[{ text: '确定', style: 'default', onPress: () => {
-          setNotFoundDialogVisible(false);
-          navigation.goBack();
-        } }]}
+        buttons={[
+          {
+            text: '确定',
+            style: 'default',
+            onPress: () => {
+              setNotFoundDialogVisible(false);
+              navigation.goBack();
+            },
+          },
+        ]}
         onDismiss={() => {
           setNotFoundDialogVisible(false);
           navigation.goBack();
@@ -617,7 +637,9 @@ export const EditorScreen: React.FC = () => {
         visible={loadErrorDialogVisible}
         title="错误"
         message="无法加载日记"
-        buttons={[{ text: '确定', style: 'default', onPress: () => setLoadErrorDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setLoadErrorDialogVisible(false) },
+        ]}
         onDismiss={() => setLoadErrorDialogVisible(false)}
       />
 
@@ -626,7 +648,9 @@ export const EditorScreen: React.FC = () => {
         visible={emptyContentDialogVisible}
         title="提示"
         message="请填写日记内容"
-        buttons={[{ text: '确定', style: 'default', onPress: () => setEmptyContentDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setEmptyContentDialogVisible(false) },
+        ]}
         onDismiss={() => setEmptyContentDialogVisible(false)}
       />
 
@@ -635,7 +659,9 @@ export const EditorScreen: React.FC = () => {
         visible={invalidDateDialogVisible}
         title="提示"
         message="请输入有效日期，格式为 YYYY-MM-DD"
-        buttons={[{ text: '确定', style: 'default', onPress: () => setInvalidDateDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setInvalidDateDialogVisible(false) },
+        ]}
         onDismiss={() => setInvalidDateDialogVisible(false)}
       />
 
@@ -644,7 +670,9 @@ export const EditorScreen: React.FC = () => {
         visible={saveErrorDialogVisible}
         title="错误"
         message="保存失败"
-        buttons={[{ text: '确定', style: 'default', onPress: () => setSaveErrorDialogVisible(false) }]}
+        buttons={[
+          { text: '确定', style: 'default', onPress: () => setSaveErrorDialogVisible(false) },
+        ]}
         onDismiss={() => setSaveErrorDialogVisible(false)}
       />
 
@@ -653,7 +681,13 @@ export const EditorScreen: React.FC = () => {
         visible={libraryPermissionDialogVisible}
         title="权限不足"
         message="需要访问相册权限才能选择图片"
-        buttons={[{ text: '确定', style: 'default', onPress: () => setLibraryPermissionDialogVisible(false) }]}
+        buttons={[
+          {
+            text: '确定',
+            style: 'default',
+            onPress: () => setLibraryPermissionDialogVisible(false),
+          },
+        ]}
         onDismiss={() => setLibraryPermissionDialogVisible(false)}
       />
 
@@ -663,34 +697,46 @@ export const EditorScreen: React.FC = () => {
         title="有未保存的更改"
         message="确定要退出吗？退出后将丢失未保存的内容。"
         buttons={[
-          { text: '取消', style: 'cancel', onPress: () => {
-            setUnsavedDialogVisible(false);
-            setPendingNavigation(null);
-          }},
-          { text: '不保存', style: 'destructive', onPress: async () => {
-            setUnsavedDialogVisible(false);
-            try {
-              const draftId = getDraftId(diaryId);
-              await deleteDraft(draftId);
-            } catch (error) {
-              console.error('Failed to delete draft on discard:', error);
-            }
-            // Reset unsaved changes BEFORE dispatching navigation to prevent
-            // the beforeRemove listener from re-triggering the dialog loop (#12).
-            setHasUnsavedChanges(false);
-            if (pendingNavigation) {
-              pendingNavigation();
+          {
+            text: '取消',
+            style: 'cancel',
+            onPress: () => {
+              setUnsavedDialogVisible(false);
               setPendingNavigation(null);
-            }
-          }},
-          { text: '保存', style: 'default', onPress: async () => {
-            setUnsavedDialogVisible(false);
-            const success = await handleSave(true);
-            if (success && pendingNavigation) {
-              pendingNavigation();
-              setPendingNavigation(null);
-            }
-          }},
+            },
+          },
+          {
+            text: '不保存',
+            style: 'destructive',
+            onPress: async () => {
+              setUnsavedDialogVisible(false);
+              try {
+                const draftId = getDraftId(diaryId);
+                await deleteDraft(draftId);
+              } catch (error) {
+                console.error('Failed to delete draft on discard:', error);
+              }
+              // Reset unsaved changes BEFORE dispatching navigation to prevent
+              // the beforeRemove listener from re-triggering the dialog loop (#12).
+              setHasUnsavedChanges(false);
+              if (pendingNavigation) {
+                pendingNavigation();
+                setPendingNavigation(null);
+              }
+            },
+          },
+          {
+            text: '保存',
+            style: 'default',
+            onPress: async () => {
+              setUnsavedDialogVisible(false);
+              const success = await handleSave(true);
+              if (success && pendingNavigation) {
+                pendingNavigation();
+                setPendingNavigation(null);
+              }
+            },
+          },
         ]}
         onDismiss={() => {
           setUnsavedDialogVisible(false);

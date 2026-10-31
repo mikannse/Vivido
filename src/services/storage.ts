@@ -1,4 +1,10 @@
-import { getInfoAsync, copyAsync, deleteAsync, makeDirectoryAsync, documentDirectory } from 'expo-file-system/legacy';
+import {
+  getInfoAsync,
+  copyAsync,
+  deleteAsync,
+  makeDirectoryAsync,
+  documentDirectory,
+} from 'expo-file-system/legacy';
 import { MediaItem } from '../types';
 
 const MEDIA_DIR = documentDirectory + 'media/';

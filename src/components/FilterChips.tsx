@@ -23,19 +23,11 @@ export const FilterChips: React.FC<FilterChipsProps> = ({ selected, onSelect }) 
       {TIME_FILTERS.map((filter) => (
         <TouchableOpacity
           key={filter.key}
-          style={[
-            styles.chip,
-            selected === filter.key && styles.chipSelected,
-          ]}
+          style={[styles.chip, selected === filter.key && styles.chipSelected]}
           onPress={() => onSelect(filter.key)}
           activeOpacity={0.7}
         >
-          <Text
-            style={[
-              styles.chipText,
-              selected === filter.key && styles.chipTextSelected,
-            ]}
-          >
+          <Text style={[styles.chipText, selected === filter.key && styles.chipTextSelected]}>
             {filter.label}
           </Text>
         </TouchableOpacity>

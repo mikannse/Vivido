@@ -1,10 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { DiaryEntry, Tag, TimeFilter, WordFrequency, MonthFilter } from '../types';
-import {
-  searchDiaries,
-  getAllTags,
-  getWordFrequency,
-} from '../services/database';
+import { searchDiaries, getAllTags, getWordFrequency } from '../services/database';
 import type { WordCount } from '../utils/wordcloud';
 
 const DEBOUNCE_MS = 300;
@@ -100,9 +96,7 @@ export const useDiscovery = (): UseDiscoveryReturn => {
         .sort((a, b) => b[1].weighted - a[1].weighted)
         .slice(0, TOP_N);
 
-      const maxRaw = sortedWords.length > 0
-        ? Math.max(...sortedWords.map(([, wc]) => wc.raw))
-        : 1;
+      const maxRaw = sortedWords.length > 0 ? Math.max(...sortedWords.map(([, wc]) => wc.raw)) : 1;
       const wordCloud: WordFrequency[] = sortedWords.map(([word, wc]) => {
         const ratio = wc.raw / maxRaw;
         let level: 1 | 2 | 3 | 4 | 5 = 1;
@@ -143,9 +137,7 @@ export const useDiscovery = (): UseDiscoveryReturn => {
 
   const toggleTag = useCallback((tagId: string) => {
     setSelectedTags((prev) =>
-      prev.includes(tagId)
-        ? prev.filter((id) => id !== tagId)
-        : [...prev, tagId]
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId],
     );
   }, []);
 

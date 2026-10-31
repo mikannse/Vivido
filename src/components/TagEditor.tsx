@@ -1,12 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-} from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Tag } from '../types';
 import { getAllTags, createTag, deleteTag } from '../services/database';
@@ -16,10 +9,7 @@ interface TagEditorProps {
   onTagsChange: (tags: Tag[]) => void;
 }
 
-export const TagEditor: React.FC<TagEditorProps> = ({
-  selectedTags,
-  onTagsChange,
-}) => {
+export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange }) => {
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [showInput, setShowInput] = useState(false);
   const [newTagName, setNewTagName] = useState('');
@@ -28,7 +18,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
   useFocusEffect(
     useCallback(() => {
       loadAllTags();
-    }, [])
+    }, []),
   );
 
   const loadAllTags = async () => {
@@ -90,9 +80,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
     }
   };
 
-  const unselectedTags = allTags.filter(
-    (tag) => !selectedTags.some((t) => t.id === tag.id)
-  );
+  const unselectedTags = allTags.filter((tag) => !selectedTags.some((t) => t.id === tag.id));
 
   return (
     <View style={styles.container}>
@@ -152,9 +140,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
                 style={[styles.availableTag, { borderColor: tag.color }]}
                 onPress={() => handleAddTag(tag)}
               >
-                <Text style={[styles.availableTagText, { color: tag.color }]}>
-                  + {tag.name}
-                </Text>
+                <Text style={[styles.availableTagText, { color: tag.color }]}>+ {tag.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>

@@ -33,13 +33,7 @@ export const DiaryContent: React.FC<Props> = ({ content }) => {
       {paragraphs.map((para, index) => {
         const isShort = isShortParagraph(para);
         return (
-          <Text
-            key={index}
-            style={[
-              styles.paragraph,
-              isShort && styles.shortParagraph,
-            ]}
-          >
+          <Text key={index} style={[styles.paragraph, isShort && styles.shortParagraph]}>
             {isShort ? para : '\u3000\u3000' + para.replace(/\n/g, '\n\u3000\u3000')}
           </Text>
         );

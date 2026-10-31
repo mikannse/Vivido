@@ -3,7 +3,13 @@
 import { captureRef } from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
-import { cacheDirectory, deleteAsync, readDirectoryAsync, copyAsync, getInfoAsync } from 'expo-file-system/legacy';
+import {
+  cacheDirectory,
+  deleteAsync,
+  readDirectoryAsync,
+  copyAsync,
+  getInfoAsync,
+} from 'expo-file-system/legacy';
 import type React from 'react';
 
 export type CaptureTarget = number | React.ReactInstance | React.RefObject<unknown>;
@@ -24,7 +30,7 @@ const SHARE_IMAGE_QUALITY = 0.9;
 // JPEG + 0.9 质量是有意的内存缓解：长图像素大，PNG 无压缩易 OOM。
 export const captureShareImage = async (
   target: CaptureTarget,
-  options?: CaptureShareImageOptions
+  options?: CaptureShareImageOptions,
 ): Promise<string> => {
   const fileName = options?.fileName ?? `vivido-share-${Date.now()}`;
   return captureRef(target, {
@@ -106,8 +112,8 @@ export const cleanupStaleShareImages = async (): Promise<void> => {
       entries
         .filter((name) => name.startsWith('vivido-share-'))
         .map((name) =>
-          deleteAsync(cacheDirectory + name, { idempotent: true }).catch(() => undefined)
-        )
+          deleteAsync(cacheDirectory + name, { idempotent: true }).catch(() => undefined),
+        ),
     );
   } catch (error) {
     console.warn('Failed to cleanup stale share images:', error);
