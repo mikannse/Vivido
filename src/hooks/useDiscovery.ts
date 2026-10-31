@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { DiaryEntry, Tag, TimeFilter, WordFrequency, MonthFilter } from '../types';
 import { searchDiaries, getAllTags, getWordFrequency } from '../services/database';
-import type { WordCount } from '../utils/wordcloud';
 
 const DEBOUNCE_MS = 300;
 

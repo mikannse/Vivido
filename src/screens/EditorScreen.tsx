@@ -105,6 +105,9 @@ export const EditorScreen: React.FC = () => {
     } else {
       checkDraft();
     }
+    // 仅在挂载或 diaryId 变化时初始化一次；loadDiary/checkDraft 在每次渲染中
+    // 重新创建，若纳入依赖会导致重复拉取，故刻意省略。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diaryId]);
 
   // Track keyboard height so content growth can scroll the caret above it.
@@ -141,6 +144,9 @@ export const EditorScreen: React.FC = () => {
         clearTimeout(draftSaveTimer.current);
       }
     };
+    // 仅在编辑内容变化时触发防抖保存；autoSaveDraft/isSaving 每次渲染都会
+    // 重建，纳入依赖会破坏防抖节奏（每次渲染都重设定时器），故刻意省略。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, content, date, media, tags]);
 
   // Track unsaved changes

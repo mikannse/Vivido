@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Tag } from '../types';
-import { getAllTags, createTag, deleteTag } from '../services/database';
+import { getAllTags, createTag } from '../services/database';
 
 interface TagEditorProps {
   selectedTags: Tag[];
@@ -64,20 +64,6 @@ export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange
   const handleRemoveSelectedTag = (tagId: string) => {
     const newSelectedTags = selectedTags.filter((t) => t.id !== tagId);
     onTagsChange(newSelectedTags);
-  };
-
-  const handleDeleteTag = async (tagId: string) => {
-    try {
-      await deleteTag(tagId);
-      // Update allTags locally
-      const newAllTags = allTags.filter((t) => t.id !== tagId);
-      setAllTags(newAllTags);
-      // Also update selectedTags locally before notifying parent
-      const newSelectedTags = selectedTags.filter((t) => t.id !== tagId);
-      onTagsChange(newSelectedTags);
-    } catch (error) {
-      console.error('Failed to delete tag:', error);
-    }
   };
 
   const unselectedTags = allTags.filter((tag) => !selectedTags.some((t) => t.id === tag.id));

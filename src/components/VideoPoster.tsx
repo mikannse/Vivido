@@ -65,7 +65,7 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
         }
 
         replaceGeneratedThumbnail(firstThumbnail);
-      } catch (error) {
+      } catch {
         if (!cancelled) {
           replaceGeneratedThumbnail(null);
         }

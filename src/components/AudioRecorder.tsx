@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
 import {
   AudioModule,
-  RecordingPresets,
   setAudioModeAsync,
   getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,

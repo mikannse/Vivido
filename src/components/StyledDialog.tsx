@@ -97,11 +97,11 @@ export const StyledDialog: React.FC<StyledDialogProps> = ({
 export const showAlert = (
   title: string,
   message: string,
-  buttons?: Array<{
+  buttons?: {
     text?: string;
     onPress?: () => void;
     style?: 'default' | 'cancel' | 'destructive';
-  }>,
+  }[],
 ): void => {
   // This is a simple wrapper - actual implementation uses the modal state in components
   // Components should use StyledDialog directly with proper state management

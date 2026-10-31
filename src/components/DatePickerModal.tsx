@@ -154,12 +154,12 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
     onConfirm(new Date(year, month - 1, day));
   };
 
-  const handleCancel = () => {
+  const handleCancel = React.useCallback(() => {
     setYear(date.getFullYear());
     setMonth(date.getMonth() + 1);
     setDay(date.getDate());
     onCancel();
-  };
+  }, [date, onCancel]);
 
   useEffect(() => {
     if (!visible) return;
@@ -168,7 +168,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
       return true;
     });
     return () => subscription.remove();
-  }, [visible]);
+  }, [visible, handleCancel]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel}>
