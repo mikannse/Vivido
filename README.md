@@ -51,7 +51,7 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/vivido.git
+git clone https://github.com/mikannse/vivido.git
 cd vivido
 
 # Install dependencies
@@ -311,3 +311,14 @@ Vivido uses three custom fonts for a distinctive visual identity:
 - The `postinstall` script runs `patch-package` — manual `node_modules` fixes should be persisted via `npx patch-package <package-name>`
 - Android `TextInput` components can exhibit internal scrolling behavior; use `scrollEnabled={false}` and `numberOfLines={1}` for single-line inputs
 - For LAN connection troubleshooting on phone hotspots, Expo's auto-detection may pick the wrong network interface — use `npm run start:lan` to force LAN mode
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for
+guidelines on reporting issues and opening pull requests, and our
+[Code of Conduct](CODE_OF_CONDUCT.md). See [SECURITY.md](SECURITY.md) for how to
+report security vulnerabilities.
+
+## License
+
+[MIT](LICENSE)
