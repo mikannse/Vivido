@@ -1,0 +1,22 @@
+node_modules/
+android/
+ios/
+dist/
+.expo/
+package-lock.json
+patches/
+assets/
+CHANGELOG.md
+
+# BMAD method planning artifacts (not hand-maintained source)
+_bmad-output/
+_bmad/
+
+# Claude project context (hand-authored prose, not source code)
+CLAUDE.md
+
+# Hand-authored governance prose (avoid reflow churn on user edits)
+SECURITY.md
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md
+
