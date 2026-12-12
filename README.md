@@ -111,6 +111,86 @@ npx expo run:android
 
 > Use `-c` to clear the Metro cache — especially after touching native dependencies or SQL, to avoid serving a stale bundle.
 
+### Debugging an Expo app in Android Studio
+
+An Expo app has two runtimes, and Android Studio can only debug one of them:
+
+| Layer                                               | Debugger                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------- |
+| JavaScript / TypeScript (screens, hooks, services)  | **React Native DevTools** — press `j` in the Expo CLI terminal    |
+| Kotlin / Java (native modules, `MainActivity`, JNI) | **Android Studio debugger** — Debug ▶ with the `android/` project |
+| Native logs and crash stack traces                  | **Logcat** — Android Studio window or `adb logcat`                |
+
+> JS breakpoints do **not** work in Android Studio's JVM debugger — your TypeScript runs in Hermes, not in the JVM. Run both debuggers side by side: Android Studio for native code and Logcat, React Native DevTools for JS.
+
+> Expo Go cannot run this app — it depends on native modules Expo Go doesn't ship. Everything below assumes a **development build** (see [Local Debugging](#local-debugging)).
+
+#### Setup (once)
+
+```bash
+npx expo prebuild --platform android
+open -a "/Applications/Android Studio.app" ./android   # or: File → Open → android/
+```
+
+Open the `android/` folder itself, not the repo root, then wait for Gradle sync to finish. The `android/` folder is generated and git-ignored — keep native configuration in `app.json` / config plugins and regenerate it with `prebuild`, rather than editing it as the source of truth.
+
+#### Debug workflow
+
+1. **Start Metro** in a terminal and leave it running:
+   ```bash
+   npx expo start
+   ```
+2. **Forward Metro's port** so the emulator/device can reach it. `npx expo run:android` does this automatically; launching from Android Studio does not:
+   ```bash
+   adb reverse tcp:8081 tcp:8081
+   ```
+3. **Launch with the debugger attached**: in Android Studio choose the **app** run configuration and your device, then click **Debug** (`Shift+F9`, or the bug icon) instead of Run. This builds the debug variant, installs it, and attaches the JVM debugger.
+4. **Connect the app to Metro**: the development build loads its bundle from Metro. If the Expo dev launcher appears instead of your app, select the project from the list or enter `http://localhost:8081`.
+5. **Debug JS**: press `j` in the Expo CLI terminal to open **React Native DevTools**. Set breakpoints in the **Sources** tab (or add `debugger;` statements); the **Console** tab is a live JS REPL, and **Network**, **Components**, and **Profiler** are also available.
+6. **Debug native code**: set breakpoints in Kotlin/Java files (e.g. `MainActivity.kt` or a custom native module) before or after launching — execution pauses in Android Studio's Debug tool window. To attach to an app that is already running: **Run → Attach Debugger to Android Process** and select `com.vivido.diary`.
+7. **Read logs**: JS logs appear in the Metro terminal and in React Native DevTools; native logs and crashes appear in **Logcat** (**View → Tool Windows → Logcat**) or via `adb logcat`.
+
+Both debuggers can stay attached at the same time. Only debug builds are debuggable and include the developer tools; release builds strip JS dev support.
+
+#### Logcat filters
+
+In Android Studio's Logcat window:
+
+- `package:com.vivido.diary` — everything from the app (`package:mine` also works in recent versions)
+- `tag:ReactNativeJS` — `console.log` / `console.warn` output from JavaScript
+- `tag:AndroidRuntime` — uncaught native exceptions and crash stack traces
+- `level:error` — errors and above only
+
+From the terminal:
+
+```bash
+adb logcat --pid=$(adb shell pidof -s com.vivido.diary)
+```
+
+If `pidof` is unavailable on the device, fall back to `adb logcat | grep -E "ReactNativeJS|AndroidRuntime"`.
+
+#### Common problems
+
+**The dev build cannot reach Metro (blank launcher, "Unable to load script", connection error)**
+
+Run `adb reverse tcp:8081 tcp:8081` again — it is lost when the emulator restarts or the device reconnects. Then reload the app (or press `r` in the Expo CLI terminal).
+
+**TypeScript breakpoints are never hit**
+
+Set them in React Native DevTools (`j`), not in Android Studio. Native breakpoints require the **Debug** run configuration (not Run) and a debug build.
+
+**"Native module not found" or the app crashes on a module call**
+
+The installed development build was compiled without that native module. Rebuild it after adding an `expo-*` dependency or changing `app.json`:
+
+```bash
+npx expo run:android
+```
+
+**Native changes are not picked up**
+
+Rebuild the debug variant (**Build → Rebuild Project**, or `npx expo run:android`). JS-only changes just need a reload (`r` in the Metro terminal) or are applied by Fast Refresh on save.
+
 ### Daily workflow (after the dev client is built)
 
 Once the development client is built and installed, you rarely need to rebuild it. Most changes live in JS/TS and pick up via Metro's Fast Refresh:
