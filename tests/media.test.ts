@@ -112,4 +112,21 @@ describe('getMediaFileExtension', () => {
     expect(getMediaFileExtension({ type: 'audio', uri: 'file:///noext' })).toBe('m4a');
     expect(getMediaFileExtension({ type: 'image', uri: 'file:///noext' })).toBe('jpg');
   });
+
+  it('导入的音频优先使用文件名扩展名', () => {
+    const item = { type: 'audio' as const, uri: 'file:///cache/tmp', fileName: 'song.MP3' };
+    expect(getMediaFileExtension(item)).toBe('mp3');
+  });
+
+  it('导入的音频无扩展名线索时回退到 mimeType', () => {
+    expect(
+      getMediaFileExtension({ type: 'audio', uri: 'file:///cache/tmp', mimeType: 'audio/mpeg' }),
+    ).toBe('mp3');
+    expect(
+      getMediaFileExtension({ type: 'audio', uri: 'file:///cache/tmp', mimeType: 'audio/x-wav' }),
+    ).toBe('wav');
+    expect(
+      getMediaFileExtension({ type: 'audio', uri: 'file:///cache/tmp', mimeType: 'audio/ogg' }),
+    ).toBe('ogg');
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,12 +9,17 @@ import {
   Platform,
   ScrollView,
   Keyboard,
-  useWindowDimensions,
+} from 'react-native';
+import type {
+  NativeSyntheticEvent,
+  TextInputContentSizeChangeEventData,
+  TextInputSelectionChangeEventData,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { DatePickerModal } from '../components/DatePickerModal';
 import { RootStackParamList, DiaryEntry, MediaItem, Tag } from '../types';
 import {
@@ -34,6 +39,7 @@ import { AudioRecorder } from '../components/AudioRecorder';
 import { StyledDialog } from '../components/StyledDialog';
 import { assignMediaPositions, getMediaFileExtension, getOrderedMedia } from '../utils/media';
 import { formatDateInputValue, getWeekDayLabel, parseDateInputValue } from '../utils/date';
+import { computeCaretCenteredScrollOffset } from '../utils/caretScroll';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Editor'>;
 type EditorRouteProp = RouteProp<RootStackParamList, 'Editor'>;
@@ -43,6 +49,11 @@ const TEXT_PRIMARY = '#3d2c1e';
 const TEXT_SECONDARY = '#7a6250';
 const TEXT_MUTED = '#a48a74';
 const BRAND_GOLD = '#c47030';
+
+// 与 styles.contentInput 的 paddingVertical / lineHeight 保持一致：
+// 光标居中的位置由这两个值推算。
+const CONTENT_INPUT_VERTICAL_PADDING = 8;
+const CONTENT_LINE_HEIGHT = 30;
 
 const getDraftId = (diaryId?: string): string => diaryId || 'new';
 
@@ -77,6 +88,7 @@ export const EditorScreen: React.FC = () => {
 
   // Audio recorder
   const [showAudioRecorder, setShowAudioRecorder] = useState(false);
+  const [showMediaTypeDialog, setShowMediaTypeDialog] = useState(false);
 
   // Track unsaved changes
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -92,12 +104,86 @@ export const EditorScreen: React.FC = () => {
   // Draft data for restore dialog
   const [draftData, setDraftData] = useState<Draft | null>(null);
 
-  // Keyboard avoidance: scroll the focused content input above the keyboard.
+  // Keyboard avoidance: keep the caret vertically centered while the keyboard is open.
   const scrollRef = useRef<ScrollView>(null);
   const contentInputRef = useRef<TextInput>(null);
   const scrollYRef = useRef(0);
-  const keyboardHeightRef = useRef(0);
-  const { height: windowHeight } = useWindowDimensions();
+  const contentHeightRef = useRef(0);
+  const contentRef = useRef('');
+  const selectionRef = useRef({ start: 0, end: 0 });
+  const inputFocusedRef = useRef(false);
+  const centerCaretFrameRef = useRef<number | null>(null);
+  const centerRequestIdRef = useRef(0);
+  // 键盘顶部在窗口坐标系中的 y。KeyboardAvoidingView 应用 padding 有一帧延迟，
+  // 在此之前 ScrollView 仍报告整屏高度，需要用它作为可见区域下边界兜底。
+  const keyboardTopRef = useRef<number | null>(null);
+
+  // 把光标所在行滚动到可视区域垂直中央。
+  // 仅在光标位于正文末尾时执行：只有末尾光标能由 contentSize 精确推算位置。
+  const centerCaretInViewport = useCallback(() => {
+    const input = contentInputRef.current;
+    const scroll = scrollRef.current;
+    const viewport = scroll?.getNativeScrollRef();
+    if (!input || !scroll || !viewport) return;
+    if (!inputFocusedRef.current) return;
+    if (contentRef.current.length === 0 || contentHeightRef.current <= 0) return;
+    const { start, end } = selectionRef.current;
+    // 仅在光标折叠且位于正文末尾时居中；拖拽选区时不打扰用户。
+    if (start !== end || end !== contentRef.current.length) return;
+
+    const requestId = ++centerRequestIdRef.current;
+    viewport.measureInWindow((_vx, viewportTop, _vw, viewportHeight) => {
+      if (requestId !== centerRequestIdRef.current || viewportHeight <= 0) return;
+
+      // 键盘弹出时，ScrollView 的实际可见下边界是键盘顶部；
+      // min() 让布局更新前后都按同一可见区域居中。
+      const keyboardTop = keyboardTopRef.current;
+      const visibleViewportHeight =
+        keyboardTop === null ? viewportHeight : Math.min(viewportHeight, keyboardTop - viewportTop);
+      if (visibleViewportHeight <= 0) return;
+
+      input.measureInWindow((_ix, inputTop) => {
+        if (requestId !== centerRequestIdRef.current) return;
+
+        const { correction, targetOffset } = computeCaretCenteredScrollOffset({
+          inputTop,
+          contentHeight: contentHeightRef.current,
+          viewportTop,
+          viewportHeight: visibleViewportHeight,
+          scrollOffset: scrollYRef.current,
+          inputVerticalPadding: CONTENT_INPUT_VERTICAL_PADDING,
+          lineHeight: CONTENT_LINE_HEIGHT,
+        });
+        if (Math.abs(correction) < 1) return;
+
+        scroll.scrollTo({ y: targetOffset, animated: false });
+        // onScroll 是异步到达的，先同步记录目标偏移，
+        // 避免连续换行时基于旧偏移重复滚动。
+        scrollYRef.current = targetOffset;
+      });
+    });
+  }, []);
+
+  const scheduleCaretCenter = useCallback(() => {
+    if (centerCaretFrameRef.current !== null) return;
+    centerCaretFrameRef.current = requestAnimationFrame(() => {
+      centerCaretFrameRef.current = null;
+      centerCaretInViewport();
+    });
+  }, [centerCaretInViewport]);
+
+  useEffect(() => {
+    return () => {
+      if (centerCaretFrameRef.current !== null) {
+        cancelAnimationFrame(centerCaretFrameRef.current);
+      }
+    };
+  }, []);
+
+  // 正文内容变化时同步 ref，供光标位置判断使用。
+  useEffect(() => {
+    contentRef.current = content;
+  }, [content]);
 
   useEffect(() => {
     if (isEditing && diaryId) {
@@ -110,19 +196,32 @@ export const EditorScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diaryId]);
 
-  // Track keyboard height so content growth can scroll the caret above it.
+  // 键盘弹出后视口高度会收缩，作为 onLayout 之外的补充触发重新居中。
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (e) => {
-      keyboardHeightRef.current = e.endCoordinates.height;
+      const { screenY } = e.endCoordinates;
+      keyboardTopRef.current = screenY > 0 ? screenY : null;
+      scheduleCaretCenter();
     });
     const hide = Keyboard.addListener('keyboardDidHide', () => {
-      keyboardHeightRef.current = 0;
+      keyboardTopRef.current = null;
     });
     return () => {
       show.remove();
       hide.remove();
     };
-  }, []);
+  }, [scheduleCaretCenter]);
+
+  // iOS 上键盘高度可能在显示期间变化（切换输入法、候选栏展开），需要重新居中。
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const changeFrame = Keyboard.addListener('keyboardDidChangeFrame', (e) => {
+      const { screenY, height } = e.endCoordinates;
+      keyboardTopRef.current = height > 0 && screenY > 0 ? screenY : null;
+      scheduleCaretCenter();
+    });
+    return () => changeFrame.remove();
+  }, [scheduleCaretCenter]);
 
   // Auto-save draft with debounce
   useEffect(() => {
@@ -341,36 +440,67 @@ export const EditorScreen: React.FC = () => {
     }
   };
 
+  const pickAudio = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'audio/*',
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled) {
+        const newMedia: MediaItem[] = result.assets.map((asset) => ({
+          id: generateId(),
+          type: 'audio',
+          uri: asset.uri,
+          fileName: asset.name,
+          mimeType: asset.mimeType,
+        }));
+        setMedia(assignMediaPositions([...media, ...newMedia]));
+      }
+    } catch (error) {
+      console.error('Failed to pick audio:', error);
+    }
+  };
+
+  // 先关闭选择弹窗，等关闭动画结束再拉起系统选择器，
+  // 避免 iOS 上 JS Modal 与原生 picker 的呈现冲突。
+  const openMediaPicker = (pick: () => void) => {
+    setShowMediaTypeDialog(false);
+    setTimeout(pick, 300);
+  };
+
+  const handleContentChange = (text: string) => {
+    contentRef.current = text;
+    setContent(text);
+    scheduleCaretCenter();
+  };
+
   const handleContentFocus = () => {
-    const scroll = scrollRef.current;
-    const input = contentInputRef.current;
-    if (!scroll || !input) return;
-    scroll.scrollResponderScrollNativeHandleToKeyboard(input as any, 24);
+    inputFocusedRef.current = true;
+    scheduleCaretCenter();
+  };
+
+  const handleContentBlur = () => {
+    inputFocusedRef.current = false;
+  };
+
+  const handleContentSelectionChange = (
+    e: NativeSyntheticEvent<TextInputSelectionChangeEventData>,
+  ) => {
+    selectionRef.current = e.nativeEvent.selection;
+    scheduleCaretCenter();
   };
 
   const handleScroll = (e: { nativeEvent: { contentOffset: { y: number } } }) => {
     scrollYRef.current = e.nativeEvent.contentOffset.y;
   };
 
-  const handleContentSizeChange = (e: {
-    nativeEvent: { contentSize: { width: number; height: number } };
-  }) => {
-    const input = contentInputRef.current;
-    const scroll = scrollRef.current;
-    if (!input || !scroll || keyboardHeightRef.current === 0) return;
-    const h = e.nativeEvent.contentSize.height;
-    input.measureInWindow((_x, y) => {
-      // 8 = contentInput paddingVertical
-      const caretBottom = y + h + 8;
-      const keyboardTop = windowHeight - keyboardHeightRef.current;
-      const margin = 32;
-      if (caretBottom > keyboardTop - margin) {
-        scroll.scrollTo({
-          y: scrollYRef.current + (caretBottom - keyboardTop + margin),
-          animated: true,
-        });
-      }
-    });
+  const handleContentSizeChange = (
+    e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>,
+  ) => {
+    contentHeightRef.current = e.nativeEvent.contentSize.height;
+    scheduleCaretCenter();
   };
 
   const handleAudioRecorded = (uri: string) => {
@@ -494,7 +624,10 @@ export const EditorScreen: React.FC = () => {
     <SafeAreaView style={styles.mainContainer} edges={['top']}>
       <KeyboardAvoidingView
         style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Expo 应用在 Android 上默认启用 edge-to-edge，系统不再因键盘缩放窗口
+        // （adjustResize 失效）。两个平台都必须显式指定 behavior，
+        // 否则 Android 上的内容会整个留在键盘后面。
+        behavior="padding"
         keyboardVerticalOffset={0}
         enabled
       >
@@ -523,6 +656,7 @@ export const EditorScreen: React.FC = () => {
             showsVerticalScrollIndicator={false}
             onScroll={handleScroll}
             scrollEventThrottle={16}
+            onLayout={scheduleCaretCenter}
           >
             {/* Date selector */}
             <View style={styles.dateRow}>
@@ -557,7 +691,7 @@ export const EditorScreen: React.FC = () => {
                 placeholder="写下今天的故事..."
                 placeholderTextColor="#c4b8ae"
                 value={content}
-                onChangeText={setContent}
+                onChangeText={handleContentChange}
                 multiline
                 textAlignVertical="top"
                 scrollEnabled={false}
@@ -565,6 +699,8 @@ export const EditorScreen: React.FC = () => {
                 autoCapitalize="none"
                 autoFocus={!isEditing}
                 onFocus={handleContentFocus}
+                onBlur={handleContentBlur}
+                onSelectionChange={handleContentSelectionChange}
                 onContentSizeChange={handleContentSizeChange}
               />
             </View>
@@ -573,7 +709,7 @@ export const EditorScreen: React.FC = () => {
             <View style={styles.mediaSection}>
               <View style={styles.mediaButtonRow}>
                 <TouchableOpacity
-                  onPress={pickImage}
+                  onPress={() => setShowMediaTypeDialog(true)}
                   activeOpacity={0.7}
                   style={styles.mediaButtonFlex}
                 >
@@ -755,6 +891,30 @@ export const EditorScreen: React.FC = () => {
         date={dateObj}
         onConfirm={handleDateConfirm}
         onCancel={() => setShowDatePicker(false)}
+      />
+
+      <StyledDialog
+        visible={showMediaTypeDialog}
+        title="添加媒体"
+        message="选择要添加的媒体类型"
+        buttons={[
+          {
+            text: '图片/视频',
+            style: 'default',
+            onPress: () => openMediaPicker(pickImage),
+          },
+          {
+            text: '音频文件',
+            style: 'default',
+            onPress: () => openMediaPicker(pickAudio),
+          },
+          {
+            text: '取消',
+            style: 'cancel',
+            onPress: () => setShowMediaTypeDialog(false),
+          },
+        ]}
+        onDismiss={() => setShowMediaTypeDialog(false)}
       />
 
       {showAudioRecorder && (

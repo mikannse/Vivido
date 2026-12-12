@@ -50,7 +50,12 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ media, onMediaChange }
       {audioItems.length > 0 && (
         <View style={styles.audioList}>
           {audioItems.map((item) => (
-            <AudioPlayer key={item.id} uri={item.uri} onDelete={() => removeMedia(item.id)} />
+            <AudioPlayer
+              key={item.id}
+              uri={item.uri}
+              label={item.fileName || undefined}
+              onDelete={() => removeMedia(item.id)}
+            />
           ))}
         </View>
       )}

@@ -14,6 +14,15 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
   'audio/m4a': 'm4a',
   'audio/x-m4a': 'm4a',
   'audio/aac': 'm4a',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/wave': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/flac': 'flac',
+  'audio/x-flac': 'flac',
+  'audio/webm': 'webm',
 };
 
 export const getExtensionFromValue = (value?: string | null): string | null => {

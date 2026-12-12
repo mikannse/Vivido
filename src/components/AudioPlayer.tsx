@@ -8,6 +8,8 @@ interface AudioPlayerProps {
   /** 可选的删除入口（详情/编辑场景） */
   onDelete?: () => void;
   compact?: boolean;
+  /** 播放器中间的说明文字，默认“音频”；导入文件时传文件名 */
+  label?: string;
 }
 
 const formatTime = (seconds: number): string => {
@@ -23,7 +25,7 @@ const formatTime = (seconds: number): string => {
  * 用 useAudioPlayer 播放，显示播放/暂停与进度；
  * 组件卸载时自动释放（E9）。同一时刻由 React key/挂载数量保证只播一条。
  */
-export const AudioPlayer: React.FC<AudioPlayerProps> = ({ uri, onDelete, compact }) => {
+export const AudioPlayer: React.FC<AudioPlayerProps> = ({ uri, onDelete, compact, label }) => {
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
 
@@ -67,7 +69,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ uri, onDelete, compact
         </View>
         <View style={styles.meta}>
           <Text style={styles.time}>{formatTime(currentTime)}</Text>
-          <Text style={styles.label}>语音</Text>
+          <Text style={styles.label} numberOfLines={1}>
+            {label || '音频'}
+          </Text>
           <Text style={styles.time}>{formatTime(duration)}</Text>
         </View>
       </View>
@@ -134,8 +138,11 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.body,
+    flex: 1,
     fontSize: 11,
     color: colors.textSecondary,
+    textAlign: 'center',
+    marginHorizontal: 8,
   },
   deleteButton: {
     width: 28,
