@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-12
+
+### Added
+
+- Editor: import local audio files (mp3, m4a, wav, ogg, flac) as diary attachments, with playback alongside images and videos
+- Docs: Android Studio debugging guide for Expo apps (JS vs. native debugging, Logcat, common problems)
+
+### Changed
+
+- Editor: merge "add media" and "import audio" into one entry with a media-type chooser
+- Editor: keep the caret vertically centered while typing over the keyboard
+- Audio player: show the imported file name and label playback as "音频"
+
 ## [1.0.5] - 2026-10-27
 
 ### Fixed
