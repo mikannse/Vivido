@@ -1,0 +1,31 @@
+# Entries for epic-list-and-posters, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "回顾岛长列表按需渲染：滚到哪画到哪"
+description = "回顾岛不再一次性渲染全部结果，改为按视口附近的行按需渲染；未变化的行不重渲，滚动仍能看到全部结果，搜索、筛选、词云仍在列表前方。"
+verify = "在回顾岛滚动 100+ 条结果：一次只挂载视口附近的行；一直滚到底能看到最后一条；改筛选时未变化的行不重渲；顶部筛选、词云、空态还在。"
+covers = ["E05-REQ-01", "E05-REQ-02", "E05-REQ-03", "E05-REQ-04", "E05-REQ-05"]
+okrs = ["OKR-5"]
+invariants = ["INV-5", "INV-6"]
+context = ["src/screens/DiscoveryScreen.tsx", "src/hooks/useDiscovery.ts", "src/components/EmptyDiscovery.tsx"]
+after = ["epic-discovery-query-cache"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "视频封面只生成一次：选片即存，卡片与详情复用"
+description = "视频封面在选片或首次显示时生成一次并持久化；之后卡片与详情重新挂载都直接复用，不再每次调用 generateThumbnailsAsync。生成失败或旧视频没有封面时仍能正常显示。"
+verify = "选一段视频 → 保存日记；卡片与详情里看到同一张封面，返回再进不重新生成（记录 generateThumbnailsAsync 次数）；冷启动后再打开仍复用；让 generateThumbnailsAsync 抛错模拟失败不崩；删除日记后封面文件也被删。"
+covers = ["E05-REQ-06", "E05-REQ-07", "E05-REQ-08", "E05-REQ-09", "E05-REQ-10", "E05-REQ-11", "E05-REQ-12"]
+okrs = ["OKR-5"]
+invariants = ["INV-1", "INV-5", "INV-6"]
+context = ["src/components/VideoPoster.tsx", "src/components/TimelineCard.tsx", "src/components/CarouselCard.tsx", "src/screens/DetailScreen.tsx", "src/screens/EditorScreen.tsx", "src/services/storage.ts", "src/services/database.ts"]
+after = ["epic-discovery-query-cache", "epic-zero-flicker-continuity"]
+hitl = false
+risk = "medium"
+refine = true
