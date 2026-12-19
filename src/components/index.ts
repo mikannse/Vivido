@@ -12,3 +12,5 @@ export { EmptyDiscovery } from './EmptyDiscovery';
 export { TagEditor } from './TagEditor';
 export { AudioRecorder } from './AudioRecorder';
 export { AudioPlayer } from './AudioPlayer';
+export { AppIcon, APP_ICON_SIZE } from './AppIcon';
+export type { AppIconName, AppIconProps } from './AppIcon';

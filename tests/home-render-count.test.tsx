@@ -69,6 +69,8 @@ jest.mock('../src/components/CarouselCard', () => {
 jest.mock('../src/services/database', () => ({
   getDiariesPaginated: jest.fn(),
   getDiaryDataVersion: jest.fn(),
+  // E07.1：默认空候选；匹配结果不变时 hook 不 setState，因此不会增加 Home 的 commit。
+  getOnThisDayCandidates: jest.fn(async () => []),
 }));
 
 jest.mock('../src/services/preferences', () => ({

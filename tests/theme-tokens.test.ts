@@ -67,6 +67,13 @@ const AUDIT_RULES: { id: string; re: RegExp }[] = [
     id: 'shadow',
     re: /(?:shadowOffset\s*:\s*\{[^}]*[1-9]\d*|shadow(?:Opacity|Radius)\s*:\s*-?[1-9]\d*(?:\.\d+)?|elevation\s*:\s*-?[1-9]\d*)/g,
   },
+  // 样式值也可能藏在局部常量/小 helper 里：局部刻度常量与数值 return 同样必须走 theme。
+  // token 化常量（如 spacing[8]）与常数本身在 theme 中定义时不会命中这两条规则。
+  {
+    id: 'styleConstant',
+    re: /const\s+[A-Z0-9_]*(?:GAP|MARGIN|PADDING|FONT_SIZE|LINE_HEIGHT|RADIUS)[A-Z0-9_]*\s*=\s*-?[1-9]\d*(?:\.\d+)?/g,
+  },
+  { id: 'styleReturn', re: /\breturn\s+-?[1-9]\d*(?:\.\d+)?\s*;/g },
 ];
 
 // 与 audit 脚本一致的注释剥离（保留字符串内容），避免注释里的示例值被误报。

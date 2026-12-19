@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { colors, typography, spacing, radius } from '../theme';
+import { colors, fontSizes, typography, spacing, radius } from '../theme';
 import type { WordFrequency } from '../types';
 
 interface WordCloudProps {
@@ -8,25 +8,19 @@ interface WordCloudProps {
   onWordPress?: (word: string) => void;
 }
 
+// 词云的字号也走共享 token 刻度（level 1 最小 → level 5 最大）。
+const WORD_FONT_SIZES: Record<WordFrequency['level'], number> = {
+  1: fontSizes[12],
+  2: fontSizes[15],
+  3: fontSizes[18],
+  4: fontSizes[22],
+  5: fontSizes[28],
+};
+
 export const WordCloud: React.FC<WordCloudProps> = ({ data, onWordPress }) => {
   if (data.length === 0) {
     return null;
   }
-
-  const getFontSize = (level: 1 | 2 | 3 | 4 | 5): number => {
-    switch (level) {
-      case 1:
-        return 12;
-      case 2:
-        return 15;
-      case 3:
-        return 18;
-      case 4:
-        return 22;
-      case 5:
-        return 28;
-    }
-  };
 
   // 暖棕渐变：level 1 最浅 → level 5 最深，中高频词用 primary 橙棕突出
   const getColor = (level: 1 | 2 | 3 | 4 | 5): string => {
@@ -57,7 +51,7 @@ export const WordCloud: React.FC<WordCloudProps> = ({ data, onWordPress }) => {
               style={[
                 styles.word,
                 {
-                  fontSize: getFontSize(item.level),
+                  fontSize: WORD_FONT_SIZES[item.level],
                   color: getColor(item.level),
                 },
               ]}

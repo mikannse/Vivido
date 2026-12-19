@@ -3,13 +3,13 @@ title: '那年今日：只在有旧日记时出现的一张安静纸条'
 type: feature
 ticket: 1
 created: '2026-12-19'
-status: in-progress
+status: in-review
 baseline_revision: '9274c03315de30ddec950a181d73cb1c06d4c403'
 route: full
 route_source: auto
 risk: low
-review: ''
-review_source: ''
+review: quick
+review_source: pinned
 lenses_ran: []
 review_loop_iteration: 0
 context:
@@ -72,12 +72,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/utils/onThisDay.ts` (new, or in date.ts) — pure local matcher/sorter with injectable `now`; leap-day and year-boundary handling; return matched entries sorted year desc then createdAt desc. Add `getOnThisDayMatches`/labels helpers as useful.
-- [ ] `src/services/database.ts` — lightweight full-store candidate query selecting only `id, title, createdAt`; no pagination limit, no changes to existing queries.
-- [ ] `src/components/OnThisDaySection.tsx` (new) — quiet themed card/list: title, count (`N 篇`), year (`YYYY 年`), title or 无标题, tap callback; hidden by parent when empty; stable testIDs; no dots/streaks/targets.
-- [ ] `src/screens/HomeScreen.tsx` — load/recompute via focus effect (including date changes) with a stale-response guard; wire section above the diary list for both layouts; keep E02.1 feed cache/scroll/pagination, E04 startup gating, and E06 icons/tokens intact; tapping opens the right Detail.
-- [ ] Tests — pure matcher coverage of all boundary rows + a focused component/integration probe for section visibility, order/count/content, tap, full-store beyond pagination, refocus after data/date change, and token usage (no hardcoded style literals).
-- [ ] Run checks and record the evidence in Implementation Notes.
+- [x] `src/utils/onThisDay.ts` (new, or in date.ts) — pure local matcher/sorter with injectable `now`; leap-day and year-boundary handling; return matched entries sorted year desc then createdAt desc. Add `getOnThisDayMatches`/labels helpers as useful.
+- [x] `src/services/database.ts` — lightweight full-store candidate query selecting only `id, title, createdAt`; no pagination limit, no changes to existing queries.
+- [x] `src/components/OnThisDaySection.tsx` (new) — quiet themed card/list: title, count (`N 篇`), year (`YYYY 年`), title or 无标题, tap callback; hidden by parent when empty; stable testIDs; no dots/streaks/targets.
+- [x] `src/screens/HomeScreen.tsx` — load/recompute via focus effect (including date changes) with a stale-response guard; wire section above the diary list for both layouts; keep E02.1 feed cache/scroll/pagination, E04 startup gating, and E06 icons/tokens intact; tapping opens the right Detail.
+- [x] Tests — pure matcher coverage of all boundary rows + a focused component/integration probe for section visibility, order/count/content, tap, full-store beyond pagination, refocus after data/date change, and token usage (no hardcoded style literals).
+- [x] Run checks and record the evidence in Implementation Notes.
 
 **Acceptance Criteria:**
 - E07-REQ-01..16 / INV-3 / OKR-7: every matrix row passes; section appears only with earlier-year local month/day matches, lists all sorted entries with year/title/count, tap works, and Home feed behavior is unchanged.
@@ -86,7 +86,45 @@ context:
 
 ## Implementation Notes
 
+**Status: implemented, in review (2026-12-19; task-12).** No commit, no ticket markdown, no schema/DB-column change, no network/notification/streak code.
+
+### What landed
+
+- **`src/utils/onThisDay.ts` (new)** — pure local matcher/sorter. `getOnThisDayMatches(candidates, now?: Date | number)` → `{ localYear, localMonth, localDay, matches }`; each match is `{ id, title, createdAt, year }`. Match = local `getMonth()`/`getDate()` equal to `now` and local `getFullYear()` strictly earlier; timestamps parsed with local `new Date(ts)` getters only. All matches kept, sorted **year desc → createdAt desc → id** (stable). Feb 29 needs no special case (non-leap Feb 29 normalizes to Mar 1 and never matches); NaN timestamps/now are ignored safely. Labels: `getOnThisDayYearLabel` → `YYYY 年`, `getOnThisDayCountLabel` → `N 篇`, `getOnThisDayTitle` → title or `无标题`; constants `ON_THIS_DAY_TITLE` / `ON_THIS_DAY_UNTITLED`.
+- **`src/services/database.ts`** — added `getOnThisDayCandidates()`: `SELECT id, title, createdAt FROM diaries ORDER BY createdAt DESC`. No LIMIT/OFFSET, no JOIN/media/tags, read-only, does not bump `diaryDataVersion`, does not call `getDiariesPaginated`. (Only change: type import + this block.)
+- **`src/hooks/useOnThisDay.ts` (new)** — separate focus-driven loader used by Home: `useOnThisDayMatches(databaseReady)`. Every focus runs the lightweight candidate query and recomputes with `new Date()`; skips entirely until DB-ready; clears matches when DB goes not-ready; monotonic request-sequence guard + blur cleanup invalidation; errors are logged (`Failed to load on-this-day diaries:`) and previous matches are kept (first failure renders nothing) without touching the feed. Result equality is guarded before `setState`, so an unchanged refocus adds **0 Home commits** (keeps E02.1 `home-render-count` green). Never calls `getDiariesPaginated`.
+- **`src/components/OnThisDaySection.tsx` (new)** — quiet note: 「那年今日」 + `N 篇`; one row per match showing `YYYY 年` + title or 「无标题」; all matches listed (no cap); tap → `onPress(diaryId)`; returns null for empty matches too. Colors/fonts/sizes/line-heights/spacing/radius/shadow come only from `src/theme`; E04.1 font fallback via `useAppStartup` (system font until loaded). No icons/dots/streaks/targets. testIDs: `on-this-day-section`, `-heading`, `-count`, `-row-<id>`, `-year-<id>`, `-entry-title-<id>`.
+- **`src/screens/HomeScreen.tsx`** — `const onThisDayMatches = useOnThisDayMatches(databaseReady)`; when non-empty renders `<OnThisDaySection matches={…} onPress={(diaryId) => navigation.navigate('Detail', { diaryId })} />` as a **sibling above the layout branch** (before the timeline/carousel FlatList), so both layouts share it and list data/scroll/pagination are untouched. E06.2 `AppIcon` header and E04 skeleton gating unchanged.
+- **Existing Home tests** — authorized mock update: `getOnThisDayCandidates: jest.fn(async () => [])` added to `home-continuity`, `home-icons`, `home-render-count`, `startup-app`, `startup-card-fonts`, `startup-home` (all other behavior/assertions untouched). They pass unchanged, including `home-render-count`'s 0-commit no-change-focus check.
+
+### Tests added
+
+| File | Tests | Coverage |
+|---|---|---|
+| `tests/on-this-day.test.ts` | 28 | pure matcher: match/no-match, same-year + future excluded, ±1 day, local-vs-UTC, cross-year, Feb 29 (leap + non-leap), multi-year order + 30-entry no-cap, date-change recompute, NaN robustness, labels/无标题 |
+| `tests/on-this-day-database.test.ts` | 4 | real SQL via `node:sqlite`: only 3 columns, no LIMIT/JOIN, 26 rows incl. a match beyond page 0, empty store, read-only + no data-version bump |
+| `tests/on-this-day.integration.test.tsx` | 23 | section content/order/tap/empty; theme token values + source audit + font fallback; real hook + matcher harness: visibility, full store, ordering, Feb 29, data-change refocus, date-change refocus, DB-ready gating, stale-response guard both orders, quiet failure, no-change-focus 0 commits, static no-network/no-notification/no-red-dot |
+| `tests/on-this-day-home.test.tsx` | 12 | real Home: timeline + carousel/toggle placement above list, E06.2 icons intact, tap → Detail, full store beyond loaded page, data-change refocus, date-change refocus with 0 list re-query, DB-ready gating, E02.1 scroll/pagination preservation, candidate error isolation, Home-level stale-response guard |
+
+Also `tests/theme-tokens.test.ts` (8 tests) automatically scans the new `OnThisDaySection.tsx` and passes with zero violations.
+
+### Verification evidence (exact, final tree)
+
+- `npx jest tests/on-this-day.test.ts tests/on-this-day-database.test.ts tests/on-this-day.integration.test.tsx tests/on-this-day-home.test.tsx tests/theme-tokens.test.ts --runInBand` → **5 suites, 75/75 pass** (28 + 4 + 23 + 12 + 8).
+- `npx jest tests/home-continuity.test.tsx tests/home-icons.test.tsx tests/home-render-count.test.tsx tests/startup-app.test.tsx tests/startup-card-fonts.test.tsx tests/startup-home.test.tsx --runInBand` → **6 suites, 48/48 pass**.
+- `npm test -- --ci --runInBand` → **38 suites, 453/453 pass**.
+- `npx tsc --noEmit` (same as `npm run typecheck`) → exit 0.
+- `npm run lint -- --max-warnings=0` (whole repo) → exit 0; also `npx eslint --max-warnings=0` on all 15 touched/added TS/TSX files → exit 0.
+- `npm run format:check` (whole repo) → exit 0; also `npx prettier --check` on the same 15 files → exit 0.
+
+### Trace notes
+
+- E07-REQ-01/02/03/04: matcher + Home visibility tests; E07-REQ-05/14: section content/count tests; E07-REQ-06: ordering tests (pure + Home); E07-REQ-07: component tap + Home `navigate('Detail', { diaryId })`; E07-REQ-08/11: hook harness + Home data/date refocus; E07-REQ-09/12: static source checks + rendered text check; E07-REQ-10: matcher + hook Feb 29; E07-REQ-13: Home section-above-list (timeline + carousel); E07-REQ-15: DB + Home beyond-page; E07-REQ-16: runtime token assertions + source audit; INV-3: local-only static/SQL checks; INV-6: all checks above.
+- Ambiguity note: no manual device walkthrough was performed (CLI-only environment); behavior is covered by the component/hook/Home tests above.
+
 ## Plan Change Log
+
+- 2026-12-19 — Implementation detail (no frozen-intent change): focus loading is encapsulated in a new `src/hooks/useOnThisDay.ts` (`useOnThisDayMatches`) so Home keeps a one-line integration and E02.1's focus effect is untouched; `getOnThisDayMatches` additionally returns `localMonth` / `localDay` next to `localYear` and has an id tie-break for deterministic ordering; an equality guard avoids Home commits when a refocus yields identical matches.
 
 ## Review Triage Log
 

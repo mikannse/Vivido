@@ -47,6 +47,8 @@ jest.mock('../src/components/VideoPoster', () => ({ VideoPoster: () => null }));
 jest.mock('../src/services/database', () => ({
   getDiariesPaginated: jest.fn(),
   getDiaryDataVersion: jest.fn(),
+  // E07.1：默认空候选，卡片字体测试不出现「那年今日」。
+  getOnThisDayCandidates: jest.fn(async () => []),
 }));
 
 jest.mock('../src/services/preferences', () => ({

@@ -80,6 +80,8 @@ jest.mock('../src/components/CarouselCard', () => {
 jest.mock('../src/services/database', () => ({
   getDiariesPaginated: jest.fn(),
   getDiaryDataVersion: jest.fn(),
+  // E07.1：默认空候选，启动首页测试不出现「那年今日」。
+  getOnThisDayCandidates: jest.fn(async () => []),
 }));
 
 jest.mock('../src/services/preferences', () => ({

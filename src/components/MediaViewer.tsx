@@ -13,7 +13,7 @@ interface MediaViewerProps {
 }
 
 const { width } = Dimensions.get('window');
-const IMAGE_GAP = 8;
+const IMAGE_GAP = spacing[8];
 const IMAGE_SIZE = (width - 32 - IMAGE_GAP * 2) / 3;
 
 export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => {

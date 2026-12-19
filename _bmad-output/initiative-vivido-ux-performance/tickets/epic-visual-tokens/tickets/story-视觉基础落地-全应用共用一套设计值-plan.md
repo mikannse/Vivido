@@ -3,14 +3,14 @@ title: '视觉基础落地：全应用共用一套设计值'
 type: feature
 ticket: 1
 created: '2026-12-19'
-status: in-review
+status: built
 baseline_revision: '9274c03315de30ddec950a181d73cb1c06d4c403'
 route: full
 route_source: auto
 risk: low
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - src/theme/index.ts
@@ -171,6 +171,12 @@ context:
   未改冻结范围 / 验收 / 边界，未动 Review Triage Log。
 
 ## Review Triage Log
+
+- **2026-12-19 review pass (quick):** verdict counts — 3 valid code/audit findings + 1 valid review-package/process observation, 0 false. All patched; no deferrals.
+  - `medium / patch` — `WordCloud.getFontSize()` still returned numeric sizes (12/15/18/22/28), missed by the direct-property regex. Replaced with `WORD_FONT_SIZES` built from `fontSizes[...]`; style now uses token lookup.
+  - `medium / patch` — `MediaViewer.IMAGE_GAP = 8` bare spacing constant used as `gap`. Changed to `spacing[8]`; layout math stays token-backed.
+  - `medium / patch (audit)` — audit only matched numeric literals immediately after a property, so helper values/constants were invisible. Expanded both audit script and test with `styleConstant` and `styleReturn` rules; fixed the two live cases; current scan 29 UI files (incl. AppIcon/OnThisDaySection) = all categories 0. Evidence records the expanded coverage and honest limits.
+  - `low / patch (process)` — review package omitted `tests/theme-tokens.test.ts`/`token-audit.mjs` from the diff path. Both are committed in the tree and the test was read; no code change. (Future review diffs include the audit files.)
 
 ## Design Notes
 

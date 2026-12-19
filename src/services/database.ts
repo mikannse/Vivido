@@ -3,6 +3,7 @@ import { DiaryEntry, MediaItem, Tag, TimeFilter, MonthFilter } from '../types';
 import { getDateRangeForKey } from '../utils/date';
 import { generateId } from '../utils/uuid';
 import { accumulateWordFrequency, type WordCount } from '../utils/wordcloud';
+import type { OnThisDayCandidate } from '../utils/onThisDay';
 
 const DB_NAME = 'diary.db';
 export const SCHEMA_VERSION = 3;
@@ -451,6 +452,22 @@ export const getDiariesPaginated = async (
       tags: tagsMap.get(diary.id) ?? [],
     })),
   };
+};
+
+/**
+ * E07.1 「那年今日」候选：整库只取 id / title / createdAt 三列。
+ *
+ * 这是 E02.1「无变化 focus 不重查列表」的显式例外：只做一次很轻的全表读，
+ * 不 join media / tags、不带 LIMIT（不受首页已加载页限制，E07-REQ-15），
+ * 也不改变首页分页、排序与缓存逻辑。日期匹配与排序交给纯函数
+ * `getOnThisDayMatches`（src/utils/onThisDay.ts）在 JS 里用本地日历完成。
+ */
+export const getOnThisDayCandidates = async (): Promise<OnThisDayCandidate[]> => {
+  if (!db) throw new Error('Database not initialized');
+
+  return db.getAllAsync<OnThisDayCandidate>(
+    'SELECT id, title, createdAt FROM diaries ORDER BY createdAt DESC',
+  );
 };
 
 export const getDiaryById = async (id: string): Promise<DiaryEntry | null> => {

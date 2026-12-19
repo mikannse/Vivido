@@ -21,7 +21,10 @@ import { colors, typography, fontSizes, spacing, radius, shadows } from '../them
 import { TimelineCard } from '../components/TimelineCard';
 import { CarouselCard } from '../components/CarouselCard';
 import { HomeSkeleton } from '../components/HomeSkeleton';
+import { OnThisDaySection } from '../components/OnThisDaySection';
+import { AppIcon, APP_ICON_SIZE } from '../components/AppIcon';
 import { useAppStartup } from '../contexts/AppStartupContext';
+import { useOnThisDayMatches } from '../hooks/useOnThisDay';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 
@@ -68,6 +71,9 @@ export const HomeScreen: React.FC = () => {
   const { databaseReady, fontsLoaded, fontsFailed } = useAppStartup();
   // 字体仍在加载或已加载失败时都用系统字体；只有真正 loaded 才叠自定义字体。
   const customFontsReady = fontsLoaded && !fontsFailed;
+  // E07.1 「那年今日」：独立的 focus 驱动轻量查询（不占用 / 不影响 E02.1 的列表逻辑）。
+  // DB 未就绪时由 hook 跳过；无匹配 / 未加载时返回空数组 → 下方不渲染该区。
+  const onThisDayMatches = useOnThisDayMatches(databaseReady);
   const [diaries, setDiaries] = useState<DiaryEntry[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -449,7 +455,11 @@ export const HomeScreen: React.FC = () => {
             accessibilityLabel="切换浏览布局"
             testID="home-layout-toggle"
           >
-            <Text style={styles.headerIcon}>{layout === 'timeline' ? '▦' : '☰'}</Text>
+            <AppIcon
+              name={layout === 'timeline' ? 'grid' : 'layers'}
+              size={APP_ICON_SIZE}
+              color={colors.textSecondary}
+            />
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.headerButton, !databaseReady && styles.actionDisabled]}
@@ -457,7 +467,7 @@ export const HomeScreen: React.FC = () => {
             disabled={!databaseReady}
             testID="home-discovery-button"
           >
-            <Text style={styles.headerIcon}>◎</Text>
+            <AppIcon name="compass" size={APP_ICON_SIZE} color={colors.textSecondary} />
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.headerButton, !databaseReady && styles.actionDisabled]}
@@ -465,10 +475,19 @@ export const HomeScreen: React.FC = () => {
             disabled={!databaseReady}
             testID="home-settings-button"
           >
-            <Text style={styles.settingsIcon}>⚙</Text>
+            <AppIcon name="settings" size={APP_ICON_SIZE} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* E07.1 那年今日：只在有往年同月同日日记时出现，位于两套布局的列表之上。
+          作为 FlatList 的兄弟节点渲染，不进入列表数据，所以不改变分页与滚动内容。 */}
+      {onThisDayMatches.length > 0 ? (
+        <OnThisDaySection
+          matches={onThisDayMatches}
+          onPress={(diaryId) => navigation.navigate('Detail', { diaryId })}
+        />
+      ) : null}
 
       {layout === 'carousel' ? (
         <FlatList
@@ -577,10 +596,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  headerIcon: {
-    fontSize: fontSizes[20],
-    color: colors.textSecondary,
-  },
   settingsButton: {
     width: 40,
     height: 40,
@@ -588,10 +603,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceAlt,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  settingsIcon: {
-    fontSize: fontSizes[20],
-    color: colors.textSecondary,
   },
   list: {
     paddingVertical: spacing[8],

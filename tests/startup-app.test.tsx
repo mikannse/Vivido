@@ -123,6 +123,8 @@ jest.mock('../src/services/database', () => ({
   initDatabase: jest.fn(async () => undefined),
   getDiariesPaginated: jest.fn(),
   getDiaryDataVersion: jest.fn(),
+  // E07.1：默认空候选，启动测试不出现「那年今日」。
+  getOnThisDayCandidates: jest.fn(async () => []),
   runDatabaseMaintenance: jest.fn(async () => undefined),
 }));
 

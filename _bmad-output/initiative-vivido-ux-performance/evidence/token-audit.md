@@ -73,3 +73,23 @@ E05.2/E04's new style values all fit the existing token vocabulary — no token 
 
 The script can also be run as `node …/token-audit.mjs --details` for the (now empty) current occurrence list.
 The final before→after summary and commands live in the E06.1 plan Implementation Notes.
+
+
+## Review follow-up — expanded audit (2026-12-19)
+
+The quick review found two live style values hidden from the original direct-property regex:
+`WordCloud.getFontSize()` returned numeric sizes (12/15/18/22/28) and `MediaViewer.IMAGE_GAP = 8` was a
+bare constant used as `gap`. Both were fixed: WordCloud uses `WORD_FONT_SIZES` built from
+`fontSizes[...]`; `IMAGE_GAP = spacing[8]`. The audit rules were then expanded to catch these blind
+spots generally:
+
+- `styleConstant` — `const ...(GAP|MARGIN|PADDING|FONT_SIZE|LINE_HEIGHT|RADIUS)... = <non-zero literal>`
+- `styleReturn` — a non-zero numeric literal returned from a style helper (e.g. `getFontSize`)
+
+Current scan scope is **29** UI files (E06.2 `AppIcon.tsx` + E07.1 `OnThisDaySection.tsx` have since joined;
+both are already token-only). Current result, same script:
+
+`{"color":0,"fontFamily":0,"fontSize":0,"lineHeight":0,"spacing":0,"radius":0,"shadow":0,"styleConstant":0,"styleReturn":0}` — **0 / 29 files**.
+
+`tests/theme-tokens.test.ts` carries the same two extra rules and scans every UI file (29); 8/8 pass.
+The token scales still live only in `src/theme/index.ts`; no magic style values remain in the UI scope.
