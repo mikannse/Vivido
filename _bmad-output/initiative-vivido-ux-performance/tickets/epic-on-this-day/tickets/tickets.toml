@@ -1,0 +1,16 @@
+# Entries for epic-on-this-day, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "那年今日：只在有旧日记时出现的一张安静纸条"
+description = "首页在存在往年同月同日日记时，用本地 createdAt 显示一张安静的「那年今日」纸条：按年份列出所有匹配的旧日记，点开就能看；没有就完全不出现；不推送、不打卡、不联网。"
+verify = "造一篇去年今天的日记 → 首页看到「那年今日」并列出年份与标题，点开进对应详情；把日期改成非今天 → 区域消失；改成今年今天 → 不算；20+ 新日记时去年的今天仍被匹配；2 月 29 日边界走查；全程不联网、无通知、无红点。"
+covers = ["E07-REQ-01", "E07-REQ-02", "E07-REQ-03", "E07-REQ-04", "E07-REQ-05", "E07-REQ-06", "E07-REQ-07", "E07-REQ-08", "E07-REQ-09", "E07-REQ-10", "E07-REQ-11", "E07-REQ-12", "E07-REQ-13", "E07-REQ-14", "E07-REQ-15", "E07-REQ-16"]
+okrs = ["OKR-7"]
+invariants = ["INV-3", "INV-6"]
+context = ["src/screens/HomeScreen.tsx", "src/services/database.ts", "src/utils/date.ts"]
+after = ["epic-zero-flicker-continuity", "epic-visual-tokens"]
+hitl = false
+risk = "low"
+refine = true

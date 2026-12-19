@@ -81,3 +81,4 @@ risk: low
 - Decision 2026-12-19: S1 after E01–E05（等主页面结构落定）；S2 after S1（共享 HomeScreen 样式文件）。
 - Decision 2026-12-19: 本 epic 不单独写 epic PRD：范围/边界已定，个人项目 hobby stakes。
 - Decision 2026-12-19: 本轮只做 token 与首页图标，不新建统一 Button / EmptyState 等组件库（暂缓）。
+- Note 2026-12-19: Handoff — E07 的「那年今日」区块样式使用 E06 的共享 token。
