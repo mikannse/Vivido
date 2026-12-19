@@ -1,0 +1,31 @@
+# Entries for epic-zero-flicker-continuity, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "回到首页不跳顶：列表和位置还在，只有变了才刷新"
+description = "回到首页时保留已加载的分页和滚动位置；只有新建、编辑、删除或导入过数据才刷新，切换首页两种布局不再重新查询列表。"
+verify = "首页翻到第 2 页并滚到中间 → 进详情 → 返回：列表与位置不变且不重新查询；编辑或删除一篇后再回来能看到新内容；切换时间线与卡片轮播布局不触发重新查询。"
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05", "E02-REQ-06", "E02-REQ-07", "E02-REQ-08"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-6"]
+context = ["src/screens/HomeScreen.tsx", "src/services/database.ts"]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "打开另一篇也不闪：详情先留上一帧"
+description = "详情页加载另一篇日记时保留上一屏内容并叠加轻量进度，数据到达后就地替换；从编辑返回直接看到新内容，加载失败可重试。"
+verify = "在详情页点「下一篇」：旧的画面先留着，出现细进度条，不出现整屏「加载中...」；加载完换成新日记。编辑后返回直接是新内容；模拟加载失败可重试。"
+covers = ["E02-REQ-09", "E02-REQ-10", "E02-REQ-11", "E02-REQ-12", "E02-REQ-13", "E02-REQ-14"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-6"]
+context = ["src/screens/DetailScreen.tsx", "src/services/database.ts"]
+after = []
+hitl = false
+risk = "medium"
+refine = true

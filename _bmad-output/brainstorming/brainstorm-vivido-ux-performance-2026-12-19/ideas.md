@@ -167,3 +167,4 @@ status: complete
 - (decision by user) 讨论采纳（第 5 项 · 底线）：统一视觉 token 与字符图标替换——做。无障碍（读屏标签、44pt 命中区、对比度、系统字号、减弱动效）——本轮先不做，延后。
 - (decision by user) 讨论结论：草稿恢复条（弹窗改为顶部可收起提示条）本轮先不做。
 - (decision by user) 讨论结论：删除可撤销本轮不做。共识范围已定，进入切片阶段。
+- (decision) 讨论更正：源码里首页只有两种布局（timeline / carousel；DiaryCard 未被使用），不是三种。以两种为准。

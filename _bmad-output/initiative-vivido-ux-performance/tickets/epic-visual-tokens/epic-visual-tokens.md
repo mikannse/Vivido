@@ -44,7 +44,7 @@ risk: low
 
 - Non-goal: 无障碍改造（读屏标签、44pt 命中区、对比度、系统字号、减弱动效）——本轮不做。
 - Non-goal: 视觉大改（整体重绘、纸张质感改版等）。
-- Non-goal: 三种首页布局合并。
+- Non-goal: 首页布局合并。
 
 ## References
 
