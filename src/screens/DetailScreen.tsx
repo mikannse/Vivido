@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { RootStackParamList, DiaryEntry, MediaItem } from '../types';
 import { getDiaryById, deleteDiary, getAdjacentDiaryIds } from '../services/database';
@@ -29,6 +29,11 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Detail'>;
 type DetailRouteProp = RouteProp<RootStackParamList, 'Detail'>;
 
 type DetailMode = 'refined' | 'quick';
+
+type LoadError = {
+  targetId: string;
+  message: string;
+};
 
 const { width } = Dimensions.get('window');
 const BRAND_GOLD = '#c47030';
@@ -81,10 +86,11 @@ export const DetailScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<DetailRouteProp>();
   const { diaryId } = route.params;
+  const insets = useSafeAreaInsets();
 
   const [diary, setDiary] = useState<DiaryEntry | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [galleryVisible, setGalleryVisible] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
@@ -95,31 +101,86 @@ export const DetailScreen: React.FC = () => {
   const [mode, setMode] = usePreference<DetailMode>(PREF_KEYS.detailMode, 'refined');
 
   const flatListRef = useRef<FlatList>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const requestSeqRef = useRef(0);
+  const pendingDeleteRef = useRef<DiaryEntry | null>(null);
+  const liveTargetRef = useRef<{ displayedId: string | null; requestedId: string }>({
+    displayedId: null,
+    requestedId: diaryId,
+  });
 
-  // Reset media scroll when diary changes
+  // Invalidate an in-flight request when the route commits a different target.
+  // This runs after commit (never during render), so a discarded React 19 render
+  // cannot cancel the committed request, while a late response for the previous
+  // target still cannot land after the route has moved on. The focus effect
+  // immediately starts the new target's request.
+  const requestedDiaryIdRef = useRef(diaryId);
+  useLayoutEffect(() => {
+    if (requestedDiaryIdRef.current !== diaryId) {
+      requestedDiaryIdRef.current = diaryId;
+      requestSeqRef.current += 1;
+    }
+  }, [diaryId]);
+
+  // Committed displayed/requested ids for the delete-confirmation guard (works
+  // even for a stale handler captured before the diary changed).
+  useLayoutEffect(() => {
+    liveTargetRef.current = { displayedId: diary?.id ?? null, requestedId: diaryId };
+  }, [diary?.id, diaryId]);
+
+  // A confirmation is bound to the diary displayed when it was opened: any
+  // change of the displayed or requested diary closes it, so it can never
+  // confirm against another entry.
+  useEffect(() => {
+    pendingDeleteRef.current = null;
+    setDeleteDialogVisible(false);
+  }, [diary?.id, diaryId]);
+
+  // Reset media scroll and land at the top when a different diary arrives.
+  // Reloading the same diary (e.g. returning from Editor) keeps the position.
   useEffect(() => {
     setCurrentMediaIndex(0);
     flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
   }, [diary?.id]);
 
   const loadDiary = useCallback(async () => {
+    const requestId = requestSeqRef.current + 1;
+    requestSeqRef.current = requestId;
+    const targetDiaryId = diaryId;
     setLoading(true);
     setLoadError(null);
 
     try {
       const [data, adjacentIds] = await Promise.all([
-        getDiaryById(diaryId),
-        getAdjacentDiaryIds(diaryId),
+        getDiaryById(targetDiaryId),
+        getAdjacentDiaryIds(targetDiaryId),
       ]);
+
+      // A late response for an older target must never overwrite a newer one.
+      if (requestId !== requestSeqRef.current) return;
+
+      if (!data) {
+        // A failure for another diary must not leave the previous frame as a
+        // persistent mismatched state: keep the frame only when reloading the
+        // same diary (e.g. returning from Editor).
+        setDiary((previous) => (previous?.id === targetDiaryId ? previous : null));
+        setLoadError({ targetId: targetDiaryId, message: '这篇日记不存在或已被删除' });
+        return;
+      }
+
       setDiary(data);
       setPrevDiaryId(adjacentIds.prevId);
       setNextDiaryId(adjacentIds.nextId);
     } catch (error) {
+      if (requestId !== requestSeqRef.current) return;
       console.error('Failed to load diary:', error);
-      setDiary(null);
-      setLoadError('无法加载这篇日记');
+      setDiary((previous) => (previous?.id === targetDiaryId ? previous : null));
+      setLoadError({ targetId: targetDiaryId, message: '无法加载这篇日记' });
     } finally {
-      setLoading(false);
+      if (requestId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [diaryId]);
 
@@ -128,24 +189,6 @@ export const DetailScreen: React.FC = () => {
       loadDiary();
     }, [loadDiary]),
   );
-
-  const handleDelete = () => {
-    setDeleteDialogVisible(true);
-  };
-
-  const confirmDelete = async () => {
-    setDeleteDialogVisible(false);
-    try {
-      if (diary) {
-        await deleteDiary(diaryId);
-        await deleteDiaryMedia(diary.media);
-      }
-      navigation.goBack();
-    } catch (error) {
-      console.error('Failed to delete diary:', error);
-      setErrorDialogVisible(true);
-    }
-  };
 
   const openGallery = (index: number) => {
     setGalleryIndex(index);
@@ -158,9 +201,13 @@ export const DetailScreen: React.FC = () => {
     }
   }).current;
 
-  if (loading) {
+  // Errors are scoped to the target they belong to: a stale error from a
+  // previous target is ignored on the first render after a route switch.
+  const currentError = loadError && loadError.targetId === diaryId ? loadError : null;
+
+  if (!diary && loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} testID="detail-loading">
         <View style={styles.loading}>
           <Text style={styles.loadingText}>加载中...</Text>
         </View>
@@ -170,12 +217,23 @@ export const DetailScreen: React.FC = () => {
 
   if (!diary) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} testID="detail-error-view">
         <View style={styles.loading}>
-          <Text style={styles.emptyTitle}>{loadError ?? '这篇日记不存在或已被删除'}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => navigation.goBack()}>
-            <Text style={styles.retryText}>返回</Text>
-          </TouchableOpacity>
+          <Text testID="detail-error-message" style={styles.emptyTitle}>
+            {currentError?.message ?? '这篇日记不存在或已被删除'}
+          </Text>
+          <View style={styles.errorActions}>
+            <TouchableOpacity testID="detail-retry" style={styles.retryButton} onPress={loadDiary}>
+              <Text style={styles.retryText}>重试</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              testID="detail-error-back"
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Text style={styles.backButtonText}>返回</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -185,11 +243,55 @@ export const DetailScreen: React.FC = () => {
   const visualMedia = allMedia.filter((m) => m.type !== 'audio');
   const audioMedia = allMedia.filter((m) => m.type === 'audio');
   const hasMedia = visualMedia.length > 0;
+  const isSameDiary = diary.id === diaryId;
+  // `loading` flips inside the focus effect one render after the route changed;
+  // `!isSameDiary && !currentError` covers that first frame (even after a stale
+  // error from a previous same-id reload) so the progress bar still shows.
+  const showProgress = loading || (!isSameDiary && !currentError);
+  // Header actions and bottom navigation target the displayed diary; they are
+  // disabled while a load is in flight or a different target is requested.
+  const actionsDisabled = loading || !isSameDiary;
+
+  const navigateToDiary = (targetId: string | null) => {
+    if (actionsDisabled || !targetId) return;
+    navigation.navigate('Detail', { diaryId: targetId });
+  };
+
+  const handleDelete = () => {
+    if (actionsDisabled) return;
+    pendingDeleteRef.current = diary;
+    setDeleteDialogVisible(true);
+  };
+
+  const closeDeleteDialog = () => {
+    pendingDeleteRef.current = null;
+    setDeleteDialogVisible(false);
+  };
+
+  const confirmDelete = async () => {
+    setDeleteDialogVisible(false);
+    const target = pendingDeleteRef.current;
+    pendingDeleteRef.current = null;
+    const { displayedId, requestedId } = liveTargetRef.current;
+    // Never delete anything except the diary that is currently displayed and
+    // still the requested target (guards a stale confirmation).
+    if (!target || target.id !== displayedId || displayedId !== requestedId) return;
+
+    try {
+      await deleteDiary(target.id);
+      await deleteDiaryMedia(target.media);
+      navigation.goBack();
+    } catch (error) {
+      console.error('Failed to delete diary:', error);
+      setErrorDialogVisible(true);
+    }
+  };
 
   const renderMediaItem = ({ item, index }: { item: MediaItem; index: number }) => {
     if (item.type === 'video') {
       return (
         <TouchableOpacity
+          testID={`detail-media-${item.id}`}
           style={styles.mediaItem}
           onPress={() => openGallery(index)}
           activeOpacity={0.95}
@@ -206,6 +308,7 @@ export const DetailScreen: React.FC = () => {
 
     return (
       <TouchableOpacity
+        testID={`detail-media-${item.id}`}
         style={styles.mediaItem}
         onPress={() => openGallery(index)}
         activeOpacity={0.95}
@@ -231,21 +334,41 @@ export const DetailScreen: React.FC = () => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
+      {showProgress ? (
+        <View
+          testID="detail-loading-progress"
+          pointerEvents="none"
+          style={[styles.progressOverlay, { top: insets.top }]}
+        >
+          <View style={styles.progressBar} />
+        </View>
+      ) : null}
+
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity
+            testID="detail-back"
+            style={styles.headerButton}
+            onPress={() => navigation.goBack()}
+          >
             <Text style={styles.backText}>← 返回</Text>
           </TouchableOpacity>
           <View style={styles.headerActions}>
             <TouchableOpacity
-              onPress={() => navigation.navigate('SharePreview', { diaryId })}
-              style={styles.actionButton}
+              testID="detail-share"
+              onPress={() => {
+                if (actionsDisabled) return;
+                navigation.navigate('SharePreview', { diaryId: diary.id });
+              }}
+              disabled={actionsDisabled}
+              style={[styles.actionButton, actionsDisabled && styles.actionButtonDisabled]}
               accessibilityLabel="分享长图"
             >
               <Text style={styles.editText}>分享</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              testID="detail-mode-toggle"
               onPress={() => setMode(mode === 'refined' ? 'quick' : 'refined')}
               style={styles.actionButton}
               accessibilityLabel="切换呈现模式"
@@ -253,18 +376,44 @@ export const DetailScreen: React.FC = () => {
               <Text style={styles.editText}>{mode === 'refined' ? '随手记' : '精致'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => navigation.navigate('Editor', { diaryId })}
-              style={styles.actionButton}
+              testID="detail-edit"
+              onPress={() => {
+                if (actionsDisabled) return;
+                navigation.navigate('Editor', { diaryId: diary.id });
+              }}
+              disabled={actionsDisabled}
+              style={[styles.actionButton, actionsDisabled && styles.actionButtonDisabled]}
             >
               <Text style={styles.editText}>编辑</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
+            <TouchableOpacity
+              testID="detail-delete"
+              onPress={handleDelete}
+              disabled={actionsDisabled}
+              style={[styles.actionButton, actionsDisabled && styles.actionButtonDisabled]}
+            >
               <Text style={styles.deleteText}>删除</Text>
             </TouchableOpacity>
           </View>
         </View>
 
+        {currentError ? (
+          <View testID="detail-error" style={styles.errorBanner}>
+            <Text testID="detail-error-message" style={styles.errorBannerText}>
+              {currentError.message}
+            </Text>
+            <TouchableOpacity
+              testID="detail-retry"
+              style={styles.errorRetryButton}
+              onPress={loadDiary}
+            >
+              <Text style={styles.errorRetryText}>重试</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         <ScrollView
+          ref={scrollViewRef}
           style={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContentContainer}
@@ -350,24 +499,38 @@ export const DetailScreen: React.FC = () => {
             {/* Navigation buttons at bottom */}
             <View style={styles.bottomNav}>
               <TouchableOpacity
-                onPress={() =>
-                  prevDiaryId && navigation.navigate('Detail', { diaryId: prevDiaryId })
-                }
-                disabled={!prevDiaryId}
-                style={[styles.bottomNavButton, !prevDiaryId && styles.bottomNavButtonDisabled]}
+                testID="detail-prev"
+                onPress={() => navigateToDiary(prevDiaryId)}
+                disabled={!prevDiaryId || actionsDisabled}
+                style={[
+                  styles.bottomNavButton,
+                  (!prevDiaryId || actionsDisabled) && styles.bottomNavButtonDisabled,
+                ]}
               >
-                <Text style={[styles.bottomNavText, !prevDiaryId && styles.bottomNavTextDisabled]}>
+                <Text
+                  style={[
+                    styles.bottomNavText,
+                    (!prevDiaryId || actionsDisabled) && styles.bottomNavTextDisabled,
+                  ]}
+                >
                   ◀ 上一篇
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() =>
-                  nextDiaryId && navigation.navigate('Detail', { diaryId: nextDiaryId })
-                }
-                disabled={!nextDiaryId}
-                style={[styles.bottomNavButton, !nextDiaryId && styles.bottomNavButtonDisabled]}
+                testID="detail-next"
+                onPress={() => navigateToDiary(nextDiaryId)}
+                disabled={!nextDiaryId || actionsDisabled}
+                style={[
+                  styles.bottomNavButton,
+                  (!nextDiaryId || actionsDisabled) && styles.bottomNavButtonDisabled,
+                ]}
               >
-                <Text style={[styles.bottomNavText, !nextDiaryId && styles.bottomNavTextDisabled]}>
+                <Text
+                  style={[
+                    styles.bottomNavText,
+                    (!nextDiaryId || actionsDisabled) && styles.bottomNavTextDisabled,
+                  ]}
+                >
                   下一篇 ▶
                 </Text>
               </TouchableOpacity>
@@ -391,10 +554,10 @@ export const DetailScreen: React.FC = () => {
         title="确认删除"
         message="确定要删除这篇日记吗？此操作不可恢复。"
         buttons={[
-          { text: '取消', style: 'cancel', onPress: () => setDeleteDialogVisible(false) },
+          { text: '取消', style: 'cancel', onPress: closeDeleteDialog },
           { text: '删除', style: 'destructive', onPress: confirmDelete },
         ]}
-        onDismiss={() => setDeleteDialogVisible(false)}
+        onDismiss={closeDeleteDialog}
       />
 
       <StyledDialog
@@ -435,6 +598,64 @@ const styles = StyleSheet.create({
   },
   retryText: {
     fontSize: 14,
+    color: '#fff',
+    fontWeight: '600',
+  },
+  errorActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  backButton: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(196, 112, 48, 0.5)',
+  },
+  backButtonText: {
+    fontSize: 14,
+    color: BRAND_GOLD,
+    fontWeight: '600',
+  },
+  progressOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    zIndex: 20,
+    backgroundColor: 'rgba(196, 112, 48, 0.18)',
+  },
+  progressBar: {
+    height: 3,
+    width: '45%',
+    backgroundColor: BRAND_GOLD,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(196, 112, 48, 0.12)',
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 13,
+    color: TEXT_PRIMARY,
+  },
+  errorRetryButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: BRAND_GOLD,
+  },
+  errorRetryText: {
+    fontSize: 13,
     color: '#fff',
     fontWeight: '600',
   },
@@ -506,6 +727,9 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     paddingVertical: 4,
+  },
+  actionButtonDisabled: {
+    opacity: 0.4,
   },
   editText: {
     fontSize: 16,
