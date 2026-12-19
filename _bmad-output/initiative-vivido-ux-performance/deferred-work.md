@@ -1,0 +1,3 @@
+- source_plan: `_bmad-output/initiative-vivido-ux-performance/tickets/epic-writing-trust/tickets/story-写作时看得见草稿已存-切走不丢输入-plan.md`
+  summary: Make the post-save draft deletion failure-safe/atomic with the diary write so a deleteDraft rejection does not misreport the already-committed save as failed.
+  evidence: In EditorScreen.handleSave both createDiary/updateDiary and deleteDraft run inside one try; a deleteDraft rejection after a successful diary write goes to the save-error dialog and re-enables autosave. This is pre-existing baseline behavior (the baseline also caught deleteDraft inside the save try) and was not introduced by E01.1; the E01.1-discard failure path was fixed. Fixing it needs a small save/draft atomicity pass with explicit idempotent recovery.

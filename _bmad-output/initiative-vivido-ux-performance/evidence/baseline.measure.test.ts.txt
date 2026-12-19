@@ -1,0 +1,178 @@
+import { DatabaseSync as MockDatabaseSync } from 'node:sqlite';
+
+type Call = { sql: string; params: any[]; rows?: number };
+
+const mockState: { db: MockDatabaseSync | null; calls: Call[]; allCalls: Call[] } = {
+  db: null,
+  calls: [],
+  allCalls: [],
+};
+
+const mockAdapter = {
+  execAsync: async (sql: string) => {
+    mockState.allCalls.push({ sql, params: [] });
+    mockState.db!.exec(sql);
+  },
+  runAsync: async (sql: string, params: any[] = []) => {
+    mockState.allCalls.push({ sql, params });
+    mockState.calls.push({ sql, params });
+    return mockState.db!.prepare(sql).run(...params);
+  },
+  getAllAsync: async (sql: string, params: any[] = []) => {
+    mockState.allCalls.push({ sql, params });
+    mockState.calls.push({ sql, params });
+    const rows = mockState.db!.prepare(sql).all(...params).map((r) => ({ ...r }));
+    mockState.calls[mockState.calls.length - 1].rows = rows.length;
+    return rows;
+  },
+  getFirstAsync: async (sql: string, params: any[] = []) => {
+    mockState.allCalls.push({ sql, params });
+    mockState.calls.push({ sql, params });
+    const rows = mockState.db!.prepare(sql).all(...params).map((r) => ({ ...r }));
+    mockState.calls[mockState.calls.length - 1].rows = rows.length;
+    return rows[0] ?? null;
+  },
+  withTransactionAsync: async (fn: () => Promise<void>) => {
+    mockState.db!.exec('BEGIN');
+    try {
+      await fn();
+      mockState.db!.exec('COMMIT');
+    } catch (e) {
+      mockState.db!.exec('ROLLBACK');
+      throw e;
+    }
+  },
+  closeAsync: async () => mockState.db?.close(),
+};
+
+jest.mock('expo-sqlite', () => ({
+  openDatabaseAsync: jest.fn(async () => {
+    if (!mockState.db) {
+      mockState.db = new MockDatabaseSync(':memory:');
+    }
+    return mockAdapter;
+  }),
+}));
+
+import {
+  initDatabase,
+  getDiariesPaginated,
+  searchDiaries,
+  getAllTags,
+  getWordFrequency,
+  createDiary,
+  updateDiary,
+  deleteDiary,
+} from '../src/services/database';
+
+const NOW = Date.now();
+const DAY = 24 * 60 * 60 * 1000;
+
+const seedDiaries = () => {
+  const raw = mockState.db!;
+  const insertDiary = raw.prepare(
+    'INSERT INTO diaries (id, title, content, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)',
+  );
+  const insertMedia = raw.prepare(
+    'INSERT INTO media (id, diaryId, type, uri, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  const insertTag = raw.prepare(
+    'INSERT OR IGNORE INTO tags (id, name, color, createdAt) VALUES (?, ?, ?, ?)',
+  );
+  const insertLink = raw.prepare(
+    'INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)',
+  );
+  const contents = [
+    '今天去公园散步，湖边的柳树发了新芽，心情很好。',
+    '和朋友一起吃火锅，聊了很多过去的事情，觉得时间过得很快。',
+    '下雨天在家看书，喝了一杯热茶，安静地听窗外的雨声。',
+    '早起跑步五公里，太阳刚刚升起，城市的街道还很安静。',
+    '整理旧照片，想起旅行时看过的海和山，心里很温暖。',
+  ];
+  for (let i = 0; i < 500; i++) {
+    const created = NOW - i * 30 * 60 * 1000;
+    insertDiary.run(`diary-${i}`, `第${i}篇日记`, contents[i % contents.length] + contents[(i + 1) % contents.length], created, created);
+    if (i < 60) {
+      for (let j = 0; j < 12; j++) {
+        insertMedia.run(`media-${i}-${j}`, `diary-${i}`, j % 2 ? 'image' : 'video', `file:///media/${i}-${j}.bin`, null, j);
+      }
+      insertTag.run(`tag-${i % 4}`, `标签${i % 4}`, '#c47030', NOW);
+      insertLink.run(`diary-${i}`, `tag-${i % 4}`);
+    }
+  }
+};
+
+const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+
+describe('baseline measurements (pre-change)', () => {
+  beforeAll(async () => {
+    await initDatabase();
+    console.log('[BASELINE startup first open] total SQL ops:', mockState.allCalls.length);
+    mockState.allCalls = [];
+    mockState.calls = [];
+    await initDatabase();
+    const startupSql = mockState.allCalls.map((c) => c.sql.replace(/\s+/g, ' ').trim());
+    console.log('[BASELINE startup warm existing DB] total SQL ops:', startupSql.length, '| integrity_check:', startupSql.filter((s) => s.includes('PRAGMA integrity_check')).length, '| orphan DELETEs:', startupSql.filter((s) => /^DELETE FROM (drafts|media|diary_tags)/i.test(s)).length);
+  });
+
+  afterAll(() => {
+    mockState.db?.close();
+  });
+
+  it('records Home page query count and fetched media rows', async () => {
+    seedDiaries();
+    mockState.calls = [];
+    await getDiariesPaginated(20, 0);
+    const calls = mockState.calls;
+    console.log('[BASELINE home] calls:', calls.length, '| countSql:', calls.filter((c) => /COUNT\(\*\)/i.test(c.sql)).length, '| fetchedMediaRows:', calls.filter((c) => c.sql.includes('ROW_NUMBER')).map((c) => c.rows), '| all calls:', calls.map((c) => c.sql.replace(/\s+/g, ' ').slice(0, 100)));
+
+    const counts: number[] = [];
+    for (let k = 0; k < 50; k++) {
+      mockState.calls = [];
+      const t = performance.now();
+      await getDiariesPaginated(20, 0);
+      counts.push(performance.now() - t);
+    }
+    console.log('[BASELINE home] median page time ms (50 runs):', median(counts).toFixed(4));
+  });
+
+  it('records Discovery filter-change query and word-frequency cost', async () => {
+    const run = async () => {
+      mockState.calls = [];
+      const t = performance.now();
+      const [d, tags, wf] = await Promise.all([
+        searchDiaries('公园', [], 'month', null, null),
+        getAllTags(),
+        getWordFrequency('公园', [], 'month', null, null),
+      ]);
+      const ms = performance.now() - t;
+      return { ms, calls: mockState.calls.length, d: d.length, tags: tags.length, wf: wf.size };
+    };
+    await run(); // warm
+    const runs = [await run(), await run(), await run(), await run(), await run()];
+    console.log('[BASELINE discovery] results:', runs.map((r) => ({ ms: +r.ms.toFixed(2), calls: r.calls, diaries: r.d, tags: r.tags, words: r.wf })));
+    console.log('[BASELINE discovery] median ms:', median(runs.map((r) => r.ms)).toFixed(2));
+
+    mockState.calls = [];
+    const t = performance.now();
+    await getWordFrequency('公园', [], 'month', null, null);
+    console.log('[BASELINE discovery] wordFrequency only ms:', (performance.now() - t).toFixed(2), '| rows fetched:', mockState.calls.map((c) => c.rows));
+    console.log('[BASELINE discovery] wordFrequency SQL:', mockState.calls.map((c) => c.sql.replace(/\s+/g, ' ')));
+  });
+
+  it('records baseline write paths (create/update/delete) and data version absence', async () => {
+    const entry = {
+      id: 'new-diary', title: '新日记', content: '今天真开心', createdAt: NOW, updatedAt: NOW,
+      media: [], tags: [],
+    };
+    mockState.calls = [];
+    await createDiary(entry);
+    console.log('[BASELINE writes] createDiary SQL operations:', mockState.calls.length);
+    mockState.calls = [];
+    await updateDiary({ ...entry, title: '更新' });
+    console.log('[BASELINE writes] updateDiary SQL operations:', mockState.calls.length);
+    mockState.calls = [];
+    await deleteDiary('new-diary');
+    console.log('[BASELINE writes] deleteDiary SQL operations:', mockState.calls.length);
+  });
+});

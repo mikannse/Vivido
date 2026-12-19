@@ -1,0 +1,79 @@
+  console.log
+    [BASELINE startup first open] total SQL ops: 15
+
+      at Object.log (tests/_baseline.measure.test.ts:110:13)
+
+  console.log
+    [BASELINE startup warm existing DB] total SQL ops: 14 | integrity_check: 1 | orphan DELETEs: 4
+
+      at Object.log (tests/_baseline.measure.test.ts:115:13)
+
+  console.log
+    [BASELINE home] calls: 4 | countSql: 1 | fetchedMediaRows: [ 240 ] | all calls: [
+      'SELECT COUNT(*) as count FROM diaries',
+      'SELECT * FROM diaries ORDER BY createdAt DESC LIMIT ? OFFSET ?',
+      'SELECT t.*, dt.diaryId FROM tags t INNER JOIN diary_tags dt ON t.id = dt.tagId WHERE dt.diaryId IN (',
+      'SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.diaryId ORDER BY m.position ASC, m.rowid ASC) as rowNu'
+    ]
+
+      at Object.log (tests/_baseline.measure.test.ts:127:13)
+
+  console.log
+    [BASELINE home] median page time ms (50 runs): 1.0000
+
+      at Object.log (tests/_baseline.measure.test.ts:136:13)
+
+  console.log
+    [BASELINE discovery] results: [
+      { ms: 2, calls: 5, diaries: 200, tags: 4, words: 9 },
+      { ms: 1, calls: 5, diaries: 200, tags: 4, words: 9 },
+      { ms: 2, calls: 5, diaries: 200, tags: 4, words: 9 },
+      { ms: 2, calls: 5, diaries: 200, tags: 4, words: 9 },
+      { ms: 1, calls: 5, diaries: 200, tags: 4, words: 9 }
+    ]
+
+      at Object.log (tests/_baseline.measure.test.ts:153:13)
+
+  console.log
+    [BASELINE discovery] median ms: 2.00
+
+      at Object.log (tests/_baseline.measure.test.ts:154:13)
+
+  console.log
+    [BASELINE discovery] wordFrequency only ms: 0.00 | rows fetched: [ 200 ]
+
+      at Object.log (tests/_baseline.measure.test.ts:159:13)
+
+  console.log
+    [BASELINE discovery] wordFrequency SQL: [
+      'SELECT content FROM diaries WHERE 1=1 AND (title LIKE ? OR content LIKE ?) AND createdAt >= ?'
+    ]
+
+      at Object.log (tests/_baseline.measure.test.ts:160:13)
+
+  console.log
+    [BASELINE writes] createDiary SQL operations: 1
+
+      at Object.log (tests/_baseline.measure.test.ts:170:13)
+
+  console.log
+    [BASELINE writes] updateDiary SQL operations: 3
+
+      at Object.log (tests/_baseline.measure.test.ts:173:13)
+
+  console.log
+    [BASELINE writes] deleteDiary SQL operations: 5
+
+      at Object.log (tests/_baseline.measure.test.ts:176:13)
+
+PASS tests/_baseline.measure.test.ts
+  baseline measurements (pre-change)
+    ✓ records Home page query count and fetched media rows (38 ms)
+    ✓ records Discovery filter-change query and word-frequency cost (11 ms)
+    ✓ records baseline write paths (create/update/delete) and data version absence (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       3 passed, 3 total
+Snapshots:   0 total
+Time:        0.302 s, estimated 1 s
+Ran all test suites matching /tests\/_baseline.measure.test.ts/i.
