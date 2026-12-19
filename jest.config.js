@@ -4,7 +4,7 @@ module.exports = {
   // 纯 TS 工具函数无需额外转译配置。
   preset: 'jest-expo',
   roots: ['<rootDir>/tests'],
-  testMatch: ['**/__tests__/**/*.test.ts', '**/*.test.ts'],
+  testMatch: ['**/__tests__/**/*.test.{ts,tsx}', '**/*.test.{ts,tsx}'],
   collectCoverageFrom: ['src/utils/**/*.ts'],
   coveragePathIgnorePatterns: ['src/utils/index.ts'],
 };
