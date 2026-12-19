@@ -1,0 +1,19 @@
+  console.log
+    [BEFORE] sequential 2 mounts -> generateThumbnailsAsync calls = 2
+
+      at Object.log (tests/__baseline-video-poster.measure.test.tsx:75:11)
+
+  console.log
+    [BEFORE] concurrent 2 mounts -> generateThumbnailsAsync calls = 2
+
+      at Object.log (tests/__baseline-video-poster.measure.test.tsx:89:11)
+
+PASS tests/__baseline-video-poster.measure.test.tsx
+  ✓ BEFORE baseline: 2 sequential mounts of a missing-poster video -> 2 generateThumbnailsAsync calls (19 ms)
+  ✓ BEFORE baseline: 2 concurrent mounts of the same missing-poster video -> 2 generateThumbnailsAsync calls (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+Snapshots:   0 total
+Time:        0.291 s, estimated 1 s
+Ran all test suites matching /tests\/__baseline-video-poster.measure.test.tsx/i.

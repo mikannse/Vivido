@@ -41,6 +41,7 @@ import {
 import { generateId } from '../utils/uuid';
 import { MediaPicker } from '../components/MediaPicker';
 import { VideoPoster } from '../components/VideoPoster';
+import { VIDEO_POSTER_TASK_TIMEOUT_MS } from '../services/videoPoster';
 import { TagEditor } from '../components/TagEditor';
 import { AudioRecorder } from '../components/AudioRecorder';
 import { StyledDialog } from '../components/StyledDialog';
@@ -49,20 +50,21 @@ import { formatDateInputValue, getWeekDayLabel, parseDateInputValue } from '../u
 import { computeCaretCenteredScrollOffset } from '../utils/caretScroll';
 import { useDraftAutosave } from '../hooks/useDraftAutosave';
 import { getDraftSignature, pickDraftFields, type DraftFields } from '../utils/draftAutosave';
+import { colors, fontFamilies, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Editor'>;
 type EditorRouteProp = RouteProp<RootStackParamList, 'Editor'>;
 
-const PAPER_BG = '#f5f0e6';
-const TEXT_PRIMARY = '#3d2c1e';
-const TEXT_SECONDARY = '#7a6250';
-const TEXT_MUTED = '#a48a74';
-const BRAND_GOLD = '#c47030';
+const PAPER_BG = colors.paper;
+const TEXT_PRIMARY = colors.text;
+const TEXT_SECONDARY = colors.textWarm;
+const TEXT_MUTED = colors.textMuted;
+const BRAND_GOLD = colors.primary;
 
 // 与 styles.contentInput 的 paddingVertical / lineHeight 保持一致：
 // 光标居中的位置由这两个值推算。
-const CONTENT_INPUT_VERTICAL_PADDING = 8;
-const CONTENT_LINE_HEIGHT = 30;
+const CONTENT_INPUT_VERTICAL_PADDING = spacing[8];
+const CONTENT_LINE_HEIGHT = lineHeights[30];
 
 const getDraftId = (diaryId?: string): string => diaryId || 'new';
 
@@ -132,6 +134,8 @@ export const EditorScreen: React.FC = () => {
   posterJobsRef.current = posterJobs;
   const posterWaitsRef = useRef(new Map<string, Promise<void>>());
   const posterWaitResolversRef = useRef(new Map<string, () => void>());
+  // 已触发但未完成的临时海报删除（移除新视频 / 落盘后才发现已移除）；离开前一并等完。
+  const posterCleanupTasksRef = useRef<Set<Promise<void>>>(new Set());
   // 海报回调是异步的；用 ref 同步拿最新媒体/已保存基线，避免闭包快照滞后。
   const mediaRef = useRef<MediaItem[]>(media);
   mediaRef.current = media;
@@ -464,13 +468,49 @@ export const EditorScreen: React.FC = () => {
     resolve?.();
   }, []);
 
-  // 等当前所有选片海报任务 settle（成功、失败、超时都会 settle），
-  // 让 handleSave / 存草稿退出 的快照拿到最新 thumbnail。
-  const waitForPendingPosters = useCallback(async () => {
-    while (posterWaitsRef.current.size > 0) {
-      await Promise.all([...posterWaitsRef.current.values()]);
-    }
+  // 记录一个由回调触发、但无法就地 await 的临时海报删除（移除新视频 / 落盘后
+  // 才发现已移除）；保存、存草稿退出、放弃前会等它们结束，不把删除留在身后。
+  const trackPosterCleanup = useCallback((task: Promise<void>) => {
+    let tracked!: Promise<void>;
+    tracked = task
+      .catch(() => undefined)
+      .finally(() => {
+        posterCleanupTasksRef.current.delete(tracked);
+      });
+    posterCleanupTasksRef.current.add(tracked);
   }, []);
+
+  // 等当前所有选片海报任务 settle（成功、失败、超时都会 settle）以及已触发的
+  // 临时海报删除完成；有整体上限，绝不让保存/存草稿退出/放弃被一个卡住的
+  // native 调用永久拖住（任务自身也有 10s 超时；这里再兜底强制放行）。
+  const waitForPendingPosters = useCallback(async () => {
+    const deadline = Date.now() + VIDEO_POSTER_TASK_TIMEOUT_MS;
+    while (posterWaitsRef.current.size > 0 || posterCleanupTasksRef.current.size > 0) {
+      const pending: Promise<unknown>[] = [
+        ...posterWaitsRef.current.values(),
+        ...posterCleanupTasksRef.current,
+      ];
+      const remaining = Math.max(0, deadline - Date.now());
+      let timedOut = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const timeout = new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          resolve();
+        }, remaining);
+      });
+      await Promise.race([Promise.all(pending).then(() => undefined), timeout]);
+      if (timer !== null) clearTimeout(timer);
+      if (timedOut) {
+        // 兜底放行：清空等待表，后续 wait 不再挂起；任务/清理自身仍会自行收尾。
+        for (const pendingMediaId of [...posterWaitsRef.current.keys()]) {
+          resolvePosterWait(pendingMediaId);
+        }
+        posterCleanupTasksRef.current.clear();
+        break;
+      }
+    }
+  }, [resolvePosterWait]);
 
   const handlePosterPersisted = useCallback((mediaId: string, thumbnailUri: string) => {
     const current = mediaRef.current;
@@ -491,11 +531,11 @@ export const EditorScreen: React.FC = () => {
       const stillSelected = mediaRef.current.some((item) => item.id === mediaId);
       const isOriginal = originalMediaRef.current.some((item) => item.id === mediaId);
       if (thumbnailUri && !stillSelected && !isOriginal) {
-        void deleteVideoPoster(mediaId);
+        trackPosterCleanup(deleteVideoPoster(mediaId));
       }
       resolvePosterWait(mediaId);
     },
-    [resolvePosterWait],
+    [resolvePosterWait, trackPosterCleanup],
   );
 
   // 只删「不在 originalMedia 里的视频」的临时海报；已保存原视频的海报绝不在
@@ -619,7 +659,8 @@ export const EditorScreen: React.FC = () => {
         resolvePosterWait(item.id);
         // 未保存的新选视频被移除：删它的临时海报；已保存原视频的海报不动
         //（原视频若在保存时被移除，由 deleteDiaryMedia(removedMedia) 负责删海报）。
-        void deleteVideoPoster(item.id);
+        // 删除被 track，保存/离开前 waitForPendingPosters 会等它结束。
+        trackPosterCleanup(deleteVideoPoster(item.id));
       }
     }
 
@@ -977,7 +1018,7 @@ export const EditorScreen: React.FC = () => {
                   testID="editor-title-input"
                   style={styles.titleInput}
                   placeholder="标题（选填）"
-                  placeholderTextColor="#c4b8ae"
+                  placeholderTextColor={colors.textDisabled}
                   value={title}
                   onChangeText={handleTitleChange}
                   editable={!isSaving}
@@ -995,7 +1036,7 @@ export const EditorScreen: React.FC = () => {
                   testID="editor-content-input"
                   style={styles.contentInput}
                   placeholder="写下今天的故事..."
-                  placeholderTextColor="#c4b8ae"
+                  placeholderTextColor={colors.textDisabled}
                   value={content}
                   onChangeText={handleContentChange}
                   editable={!isSaving}
@@ -1292,138 +1333,138 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[12],
     backgroundColor: PAPER_BG,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(196, 112, 48, 0.1)',
+    borderBottomColor: alpha(colors.primary, 0.1),
   },
   headerButton: {
     minWidth: 50,
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: fontSizes[17],
     fontWeight: '600',
     color: TEXT_PRIMARY,
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   cancelText: {
-    fontSize: 16,
+    fontSize: fontSizes[16],
     color: TEXT_SECONDARY,
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   saveButton: {
     alignItems: 'flex-end',
   },
   saveText: {
-    fontSize: 16,
+    fontSize: fontSizes[16],
     color: BRAND_GOLD,
     fontWeight: '600',
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   disabledText: {
-    color: '#c4b8ae',
+    color: colors.textDisabled,
   },
   scrollContentContainer: {
-    paddingBottom: 32,
+    paddingBottom: spacing[32],
   },
   draftStatusRow: {
-    paddingHorizontal: 20,
-    paddingTop: 6,
-    paddingBottom: 2,
+    paddingHorizontal: spacing[20],
+    paddingTop: spacing[6],
+    paddingBottom: spacing[2],
     alignItems: 'flex-end',
     backgroundColor: PAPER_BG,
   },
   draftStatusText: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: TEXT_MUTED,
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   draftStatusError: {
-    color: '#b45309',
+    color: colors.warning,
   },
   dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
+    paddingHorizontal: spacing[20],
+    paddingTop: spacing[16],
+    paddingBottom: spacing[12],
     backgroundColor: PAPER_BG,
-    marginTop: 8,
+    marginTop: spacing[8],
   },
   dateText: {
-    fontSize: 15,
+    fontSize: fontSizes[15],
     color: BRAND_GOLD,
     fontWeight: '500',
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   charCount: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: TEXT_MUTED,
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   editorArea: {
-    marginHorizontal: 16,
-    padding: 20,
+    marginHorizontal: spacing[16],
+    padding: spacing[20],
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: 'rgba(196, 112, 48, 0.12)',
+    borderColor: alpha(colors.primary, 0.12),
   },
   titleInput: {
-    fontSize: 22,
+    fontSize: fontSizes[22],
     fontWeight: '600',
     color: TEXT_PRIMARY,
     paddingVertical: 0,
-    paddingHorizontal: 4,
+    paddingHorizontal: spacing[4],
     borderWidth: 0,
     backgroundColor: 'transparent',
     height: 40,
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
     letterSpacing: 0.5,
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(196, 112, 48, 0.15)',
-    marginVertical: 12,
+    backgroundColor: alpha(colors.primary, 0.15),
+    marginVertical: spacing[12],
   },
   contentInput: {
-    fontSize: 17,
+    fontSize: fontSizes[17],
     color: TEXT_PRIMARY,
-    lineHeight: 30,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    lineHeight: lineHeights[30],
+    paddingVertical: spacing[8],
+    paddingHorizontal: spacing[4],
     minHeight: 220,
     borderWidth: 0,
     backgroundColor: 'transparent',
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
     letterSpacing: 0.3,
   },
   mediaSection: {
-    paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[20],
   },
   mediaButtonRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[12],
   },
   mediaButtonFlex: {
     flex: 1,
   },
   mediaLabel: {
-    fontSize: 14,
+    fontSize: fontSizes[14],
     fontWeight: '600',
     color: BRAND_GOLD,
-    marginBottom: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    backgroundColor: 'rgba(196, 112, 48, 0.08)',
-    borderRadius: 10,
+    marginBottom: spacing[12],
+    paddingVertical: spacing[10],
+    paddingHorizontal: spacing[16],
+    backgroundColor: alpha(colors.primary, 0.08),
+    borderRadius: radius[10],
     borderWidth: 1,
-    borderColor: 'rgba(196, 112, 48, 0.15)',
+    borderColor: alpha(colors.primary, 0.15),
     overflow: 'hidden',
     textAlign: 'center',
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   bottomPadding: {
     height: 40,

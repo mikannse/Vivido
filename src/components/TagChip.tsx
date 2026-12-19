@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Tag } from '../types';
+import { colors, fontSizes, spacing, radius } from '../theme';
 
 interface TagChipProps {
   tag: Tag;
@@ -46,31 +47,31 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[6],
+    borderRadius: radius[16],
     borderWidth: 1,
-    backgroundColor: '#fdfcfb',
-    marginRight: 8,
-    marginBottom: 8,
+    backgroundColor: colors.surface,
+    marginRight: spacing[8],
+    marginBottom: spacing[8],
   },
   chipSelected: {
-    backgroundColor: '#c47030',
-    borderColor: '#c47030',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   text: {
-    fontSize: 13,
-    color: '#3d2c1e',
+    fontSize: fontSizes[13],
+    color: colors.text,
   },
   textSelected: {
-    color: '#fff',
+    color: colors.white,
   },
   removeButton: {
-    marginLeft: 4,
+    marginLeft: spacing[4],
   },
   removeIcon: {
-    fontSize: 16,
-    color: '#827066',
+    fontSize: fontSizes[16],
+    color: colors.textSecondary,
     fontWeight: '600',
   },
 });

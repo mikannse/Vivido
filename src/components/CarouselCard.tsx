@@ -4,7 +4,16 @@ import { Image } from 'expo-image';
 import { MediaItem, Tag } from '../types';
 import { getOrderedMedia } from '../utils/media';
 import { VideoPoster } from './VideoPoster';
-import { colors, typography, alpha } from '../theme';
+import {
+  colors,
+  typography,
+  fontSizes,
+  lineHeights,
+  spacing,
+  radius,
+  shadows,
+  alpha,
+} from '../theme';
 import { useAppStartup } from '../contexts/AppStartupContext';
 
 interface CarouselCardProps {
@@ -120,22 +129,18 @@ const { height } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
   wrapper: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[8],
     height: '100%',
   },
   card: {
     flex: 1,
     backgroundColor: colors.surface,
-    borderRadius: 24,
+    borderRadius: radius[24],
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: alpha(colors.border, 0.35),
-    shadowColor: colors.text,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 5,
+    ...shadows.cardElevated,
   },
   mediaArea: {
     width: '100%',
@@ -151,22 +156,22 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 28,
+    paddingHorizontal: spacing[28],
     backgroundColor: colors.background,
   },
   placeholderText: {
-    fontSize: 18,
+    fontSize: fontSizes[18],
     color: colors.textSecondary,
-    lineHeight: 30,
+    lineHeight: lineHeights[30],
     textAlign: 'center',
   },
   audioIcon: {
-    fontSize: 48,
+    fontSize: fontSizes[48],
     color: colors.primary,
-    marginBottom: 8,
+    marginBottom: spacing[8],
   },
   audioLabel: {
-    fontSize: 14,
+    fontSize: fontSizes[14],
     color: colors.textSecondary,
   },
   countBadge: {
@@ -174,57 +179,57 @@ const styles = StyleSheet.create({
     top: 14,
     right: 14,
     backgroundColor: alpha(colors.text, 0.55),
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: spacing[10],
+    paddingVertical: spacing[4],
+    borderRadius: radius[12],
   },
   countText: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: colors.surface,
     fontWeight: '600',
   },
   body: {
-    padding: 20,
+    padding: spacing[20],
   },
   date: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: colors.primary,
-    marginBottom: 8,
+    marginBottom: spacing[8],
     letterSpacing: 0.5,
   },
   title: {
-    fontSize: 22,
+    fontSize: fontSizes[22],
     color: colors.text,
-    marginBottom: 10,
-    lineHeight: 28,
+    marginBottom: spacing[10],
+    lineHeight: lineHeights[28],
   },
   preview: {
-    fontSize: 15,
+    fontSize: fontSizes[15],
     color: colors.textSecondary,
-    lineHeight: 24,
+    lineHeight: lineHeights[24],
   },
   tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 14,
+    gap: spacing[8],
+    marginTop: spacing[14],
   },
   tagPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    gap: spacing[5],
+    paddingHorizontal: spacing[10],
+    paddingVertical: spacing[5],
+    borderRadius: radius.pill,
     backgroundColor: alpha(colors.primary, 0.08),
   },
   tagDot: {
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: radius[4],
   },
   tagText: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: colors.textSecondary,
   },
 });

@@ -9,6 +9,7 @@ import {
   Pressable,
   BackHandler,
 } from 'react-native';
+import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
 
 const ITEM_HEIGHT = 36;
 const VISIBLE_ITEMS = 5;
@@ -207,49 +208,49 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(61, 44, 30, 0.4)',
+    backgroundColor: alpha(colors.text, 0.4),
   },
   container: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#f5f0e6',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: 34,
+    backgroundColor: colors.paper,
+    borderTopLeftRadius: radius[20],
+    borderTopRightRadius: radius[20],
+    paddingBottom: spacing[34],
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: spacing[20],
+    paddingVertical: spacing[16],
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(196, 112, 48, 0.15)',
+    borderBottomColor: alpha(colors.primary, 0.15),
   },
   title: {
-    fontSize: 17,
+    fontSize: fontSizes[17],
     fontWeight: '600',
-    color: '#3d2c1e',
-    fontFamily: 'LXGWWenKaiLite',
+    color: colors.text,
+    fontFamily: fontFamilies.body,
   },
   cancelText: {
-    fontSize: 16,
-    color: '#7a6250',
-    fontFamily: 'LXGWWenKaiLite',
+    fontSize: fontSizes[16],
+    color: colors.textWarm,
+    fontFamily: fontFamilies.body,
   },
   confirmText: {
-    fontSize: 16,
-    color: '#c47030',
+    fontSize: fontSizes[16],
+    color: colors.primary,
     fontWeight: '600',
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   pickerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[8],
   },
   column: {
     flex: 1,
@@ -268,14 +269,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   itemText: {
-    fontSize: 16,
-    color: '#a48a74',
-    fontFamily: 'LXGWWenKaiLite',
+    fontSize: fontSizes[16],
+    color: colors.textMuted,
+    fontFamily: fontFamilies.body,
   },
   selectedItemText: {
-    color: '#3d2c1e',
+    color: colors.text,
     fontWeight: '600',
-    fontSize: 17,
+    fontSize: fontSizes[17],
   },
   maskTop: {
     position: 'absolute',
@@ -283,7 +284,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: PADDING_COUNT * ITEM_HEIGHT,
-    backgroundColor: '#f5f0e6',
+    backgroundColor: colors.paper,
     opacity: 0.92,
   },
   maskBottom: {
@@ -292,7 +293,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: PADDING_COUNT * ITEM_HEIGHT,
-    backgroundColor: '#f5f0e6',
+    backgroundColor: colors.paper,
     opacity: 0.92,
   },
   indicator: {
@@ -303,6 +304,6 @@ const styles = StyleSheet.create({
     height: ITEM_HEIGHT,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: 'rgba(196, 112, 48, 0.2)',
+    borderColor: alpha(colors.primary, 0.2),
   },
 });

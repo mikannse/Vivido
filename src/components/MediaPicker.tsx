@@ -5,6 +5,7 @@ import { MediaItem } from '../types';
 import { assignMediaPositions } from '../utils/media';
 import { VideoPoster } from './VideoPoster';
 import { AudioPlayer } from './AudioPlayer';
+import { colors, fontSizes, spacing, radius, alpha } from '../theme';
 
 interface MediaPickerProps {
   media: MediaItem[];
@@ -65,55 +66,55 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ media, onMediaChange }
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 8,
+    marginTop: spacing[8],
   },
   mediaList: {
-    marginTop: 16,
+    marginTop: spacing[16],
     overflow: 'visible',
   },
   audioList: {
-    marginTop: 16,
-    gap: 10,
+    marginTop: spacing[16],
+    gap: spacing[10],
   },
   mediaItem: {
-    marginRight: 12,
+    marginRight: spacing[12],
     position: 'relative',
     overflow: 'visible',
   },
   mediaPreview: {
     width: 88,
     height: 88,
-    borderRadius: 10,
-    backgroundColor: '#ebe7e3',
+    borderRadius: radius[10],
+    backgroundColor: colors.surfaceAlt,
   },
   removeButton: {
     position: 'absolute',
     top: 4,
     right: 4,
-    backgroundColor: 'rgba(61, 44, 30, 0.7)',
+    backgroundColor: alpha(colors.text, 0.7),
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: radius[12],
     alignItems: 'center',
     justifyContent: 'center',
   },
   removeText: {
-    color: '#fdfcfb',
-    fontSize: 12,
+    color: colors.surface,
+    fontSize: fontSizes[12],
     fontWeight: '600',
   },
   videoBadge: {
     position: 'absolute',
     bottom: 6,
     left: 6,
-    backgroundColor: 'rgba(61, 44, 30, 0.6)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    backgroundColor: alpha(colors.text, 0.6),
+    paddingHorizontal: spacing[6],
+    paddingVertical: spacing[2],
+    borderRadius: radius[4],
   },
   videoBadgeText: {
-    color: '#fdfcfb',
-    fontSize: 10,
+    color: colors.surface,
+    fontSize: fontSizes[10],
     fontWeight: '500',
   },
 });

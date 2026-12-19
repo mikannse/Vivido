@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { colors, typography } from '../theme';
+import { colors, typography, fontSizes, spacing, radius, alpha } from '../theme';
 
 interface AudioPlayerProps {
   uri: string;
@@ -90,37 +90,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 14,
-    padding: 12,
-    gap: 12,
+    borderRadius: radius[14],
+    padding: spacing[12],
+    gap: spacing[12],
     borderWidth: 1,
-    borderColor: 'rgba(210, 195, 175, 0.4)',
+    borderColor: alpha(colors.borderWarm, 0.4),
   },
   containerCompact: {
-    padding: 8,
+    padding: spacing[8],
   },
   playButton: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius[22],
     backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   playIcon: {
-    fontSize: 15,
+    fontSize: fontSizes[15],
     color: colors.surface,
-    marginLeft: 1,
+    marginLeft: spacing[1],
   },
   body: {
     flex: 1,
   },
   track: {
     height: 4,
-    borderRadius: 2,
+    borderRadius: radius[2],
     backgroundColor: colors.border,
     overflow: 'hidden',
-    marginBottom: 6,
+    marginBottom: spacing[6],
   },
   trackFill: {
     height: '100%',
@@ -133,27 +133,27 @@ const styles = StyleSheet.create({
   },
   time: {
     ...typography.body,
-    fontSize: 11,
+    fontSize: fontSizes[11],
     color: colors.textTertiary,
   },
   label: {
     ...typography.body,
     flex: 1,
-    fontSize: 11,
+    fontSize: fontSizes[11],
     color: colors.textSecondary,
     textAlign: 'center',
-    marginHorizontal: 8,
+    marginHorizontal: spacing[8],
   },
   deleteButton: {
     width: 28,
     height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(61, 44, 30, 0.08)',
+    borderRadius: radius[14],
+    backgroundColor: alpha(colors.text, 0.08),
     justifyContent: 'center',
     alignItems: 'center',
   },
   deleteText: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: colors.textSecondary,
     fontWeight: '600',
   },

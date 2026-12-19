@@ -17,7 +17,7 @@ import { getDiariesPaginated, getDiaryDataVersion } from '../services/database';
 import { getRelativeTimeGroup } from '../utils/date';
 import { usePreference } from '../hooks/usePreference';
 import { PREF_KEYS, setPreference } from '../services/preferences';
-import { colors, typography } from '../theme';
+import { colors, typography, fontSizes, spacing, radius, shadows } from '../theme';
 import { TimelineCard } from '../components/TimelineCard';
 import { CarouselCard } from '../components/CarouselCard';
 import { HomeSkeleton } from '../components/HomeSkeleton';
@@ -418,7 +418,7 @@ export const HomeScreen: React.FC = () => {
     if (!loadingMore) return null;
     return (
       <View style={styles.footer}>
-        <ActivityIndicator size="small" color="#c47030" />
+        <ActivityIndicator size="small" color={colors.primary} />
         <Text style={styles.footerText}>加载更多...</Text>
       </View>
     );
@@ -482,7 +482,11 @@ export const HomeScreen: React.FC = () => {
           contentContainerStyle={styles.carouselList}
           ListEmptyComponent={emptyListComponent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#827066" />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.textSecondary}
+            />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -498,7 +502,11 @@ export const HomeScreen: React.FC = () => {
           ListEmptyComponent={emptyListComponent}
           ListFooterComponent={renderFooter}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#827066" />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.textSecondary}
+            />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -539,68 +547,68 @@ export const HomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f6f3',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#f8f6f3',
+    paddingHorizontal: spacing[20],
+    paddingVertical: spacing[16],
+    backgroundColor: colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2ddd8',
+    borderBottomColor: colors.border,
   },
   headerTitle: {
-    fontSize: 32,
+    fontSize: fontSizes[32],
     fontWeight: '600',
-    color: '#3d2c1e',
+    color: colors.text,
     letterSpacing: 2,
   },
   headerButtons: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing[8],
   },
   headerButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#ebe7e3',
+    borderRadius: radius[20],
+    backgroundColor: colors.surfaceAlt,
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerIcon: {
-    fontSize: 20,
-    color: '#827066',
+    fontSize: fontSizes[20],
+    color: colors.textSecondary,
   },
   settingsButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#ebe7e3',
+    borderRadius: radius[20],
+    backgroundColor: colors.surfaceAlt,
     justifyContent: 'center',
     alignItems: 'center',
   },
   settingsIcon: {
-    fontSize: 20,
-    color: '#827066',
+    fontSize: fontSizes[20],
+    color: colors.textSecondary,
   },
   list: {
-    paddingVertical: 8,
+    paddingVertical: spacing[8],
     flexGrow: 1,
   },
   carouselList: {
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: spacing[8],
     flexGrow: 1,
   },
   sectionHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 6,
+    paddingHorizontal: spacing[20],
+    paddingTop: spacing[16],
+    paddingBottom: spacing[6],
   },
   sectionHeaderText: {
-    fontSize: 13,
+    fontSize: fontSizes[13],
     color: colors.textTertiary,
     letterSpacing: 1,
   },
@@ -611,28 +619,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 16,
-    gap: 8,
+    paddingVertical: spacing[16],
+    gap: spacing[8],
   },
   footerText: {
-    fontSize: 13,
-    color: '#a89080',
+    fontSize: fontSizes[13],
+    color: colors.textTertiary,
   },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingTop: 120,
+    paddingTop: spacing[120],
   },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: fontSizes[18],
     fontWeight: '600',
-    color: '#3d2c1e',
-    marginBottom: 8,
+    color: colors.text,
+    marginBottom: spacing[8],
   },
   emptySubtitle: {
-    fontSize: 14,
-    color: '#827066',
+    fontSize: fontSizes[14],
+    color: colors.textSecondary,
   },
   fab: {
     position: 'absolute',
@@ -640,20 +648,16 @@ const styles = StyleSheet.create({
     bottom: 24,
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: '#c47030',
+    borderRadius: radius[28],
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#3d2c1e',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
+    ...shadows.fab,
   },
   fabText: {
-    fontSize: 28,
-    color: '#fdfcfb',
+    fontSize: fontSizes[28],
+    color: colors.surface,
     fontWeight: '300',
-    marginTop: -2,
+    marginTop: -spacing[2],
   },
 });

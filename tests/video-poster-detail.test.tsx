@@ -115,6 +115,11 @@ jest.mock('expo-file-system/legacy', () => ({
   deleteAsync: jest.fn(async (uri: string) => {
     mockFiles.delete(uri);
   }),
+  moveAsync: jest.fn(async ({ from, to }: { from: string; to: string }) => {
+    if (!mockFiles.has(from)) throw new Error(`missing source: ${from}`);
+    mockFiles.set(to, mockFiles.get(from)!);
+    mockFiles.delete(from);
+  }),
   makeDirectoryAsync: jest.fn(async () => {}),
   documentDirectory: 'file:///documents/',
 }));

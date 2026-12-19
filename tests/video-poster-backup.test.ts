@@ -7,6 +7,7 @@
 import type { DiaryEntry, Tag } from '../src/types';
 import * as DocumentPicker from 'expo-document-picker';
 import { exportBackup, importBackup } from '../src/services/backup';
+import { getVideoPosterUri } from '../src/services/storage';
 import { getMediaFileExtension } from '../src/utils/media';
 import { getAllDiaries, getAllTags, replaceAllData } from '../src/services/database';
 
@@ -98,7 +99,10 @@ const mockedGetDocumentAsync = jest.mocked(DocumentPicker.getDocumentAsync);
 
 const NOW = 1_760_000_000_000;
 const VIDEO_URI = 'file:///documents/media/clip-1.mp4';
-const POSTER_URI = 'file:///documents/media/video-poster-video-1.jpg';
+const VIDEO2_URI = 'file:///documents/media/clip-2.mp4';
+const POSTER_URI = getVideoPosterUri('video-1');
+// video-2 没有 thumbnail，但旧数据里可能仍留有同名确定性海报文件（应被导入清理）。
+const DETERMINISTIC_POSTER_2 = getVideoPosterUri('video-2');
 
 const videoMedia = () => ({
   id: 'video-1',
@@ -108,7 +112,14 @@ const videoMedia = () => ({
   position: 0,
 });
 
-const makeDiary = (media = [videoMedia()]): DiaryEntry => ({
+const video2Media = () => ({
+  id: 'video-2',
+  type: 'video' as const,
+  uri: VIDEO2_URI,
+  position: 1,
+});
+
+const makeDiary = (media = [videoMedia(), video2Media()]): DiaryEntry => ({
   id: 'diary-1',
   title: '有视频的日记',
   content: '正文',
@@ -126,7 +137,9 @@ beforeEach(() => {
   mockDbDiaries = [makeDiary()];
   mockDbTags = [];
   mockFiles.set(VIDEO_URI, 'video-bytes');
+  mockFiles.set(VIDEO2_URI, 'video-2-bytes');
   mockFiles.set(POSTER_URI, 'poster-jpeg-bytes');
+  mockFiles.set(DETERMINISTIC_POSTER_2, 'video-2-deterministic-jpeg');
 
   mockedGetAllDiaries.mockImplementation(async () => mockDbDiaries);
   mockedGetAllTags.mockImplementation(async () => mockDbTags);
@@ -144,9 +157,12 @@ describe('E05.2 备份 thumbnail 往返不变', () => {
       diaries: { media: { thumbnailRelativePath?: string; relativePath: string }[] }[];
     };
     const ext = getMediaFileExtension(videoMedia());
+    expect(manifest.diaries[0].media).toHaveLength(2);
     expect(manifest.diaries[0].media[0].relativePath).toBe('media/video-1.mp4');
     expect(manifest.diaries[0].media[0].thumbnailRelativePath).toBe(`media/video-1_thumb.${ext}`);
     expect(zipEntries!.get('media/video-1_thumb.' + ext)).toBe('poster-jpeg-bytes');
+    expect(manifest.diaries[0].media[1].relativePath).toBe('media/video-2.mp4');
+    expect(manifest.diaries[0].media[1].thumbnailRelativePath).toBeUndefined();
 
     // 导入同一份备份（选择器返回刚导出的 zip）。
     mockedGetDocumentAsync.mockResolvedValueOnce({
@@ -159,6 +175,7 @@ describe('E05.2 备份 thumbnail 往返不变', () => {
     expect(mockedReplaceAllData).toHaveBeenCalledTimes(1);
     const [entries] = mockedReplaceAllData.mock.calls[0];
     expect(entries).toHaveLength(1);
+    expect(entries[0].media).toHaveLength(2);
     const importedMedia = entries[0].media[0];
     expect(importedMedia.id).toBe('video-1');
     expect(importedMedia.type).toBe('video');
@@ -168,9 +185,18 @@ describe('E05.2 备份 thumbnail 往返不变', () => {
     expect(importedMedia.thumbnail!.startsWith('file:///documents/media/')).toBe(true);
     expect(importedMedia.thumbnail!.endsWith('_thumb.jpg')).toBe(true);
     expect(mockFiles.get(importedMedia.thumbnail!)).toBe('poster-jpeg-bytes');
-    // 导入后旧媒体文件被清理（含旧 thumbnail），新文件保留。
+    // 无 thumbnail 的第二个视频仍正常导入。
+    const importedMedia2 = entries[0].media[1];
+    expect(importedMedia2.id).toBe('video-2');
+    expect(importedMedia2.thumbnail).toBeUndefined();
+    expect(mockFiles.has(importedMedia2.uri)).toBe(true);
+
+    // 导入后旧媒体文件被清理：旧视频 + 旧 thumbnail，以及每个旧视频的确定性海报
+    // 文件（含没有 thumbnail 的 video-2 的 video-poster-<hex>.jpg —— 快速评审 #7）。
     expect(mockFiles.has(VIDEO_URI)).toBe(false);
+    expect(mockFiles.has(VIDEO2_URI)).toBe(false);
     expect(mockFiles.has(POSTER_URI)).toBe(false);
+    expect(mockFiles.has(DETERMINISTIC_POSTER_2)).toBe(false);
     expect(mockFiles.has(importedMedia.uri)).toBe(true);
   });
 

@@ -21,6 +21,7 @@ import { TagChip } from '../components/TagChip';
 import { WordCloud } from '../components/WordCloud';
 import { EmptyDiscovery } from '../components/EmptyDiscovery';
 import { DiscoveryRow } from '../components/DiscoveryRow';
+import { colors, fontSizes, spacing, radius, alpha } from '../theme';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Discovery'>;
 
@@ -285,7 +286,7 @@ export const DiscoveryScreen: React.FC = () => {
           <TextInput
             style={styles.searchInput}
             placeholder="搜索日记..."
-            placeholderTextColor="#a89080"
+            placeholderTextColor={colors.textTertiary}
             value={searchQuery}
             onChangeText={setSearchQuery}
             multiline={false}
@@ -311,7 +312,7 @@ export const DiscoveryScreen: React.FC = () => {
         }
         ListFooterComponent={<View style={styles.bottomPadding} />}
         refreshControl={
-          <RefreshControl refreshing={isLoading} onRefresh={refresh} tintColor="#c47030" />
+          <RefreshControl refreshing={isLoading} onRefresh={refresh} tintColor={colors.primary} />
         }
         initialNumToRender={INITIAL_ROWS_TO_RENDER}
         maxToRenderPerBatch={ROWS_PER_BATCH}
@@ -372,47 +373,47 @@ export const DiscoveryScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f6f3',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#f8f6f3',
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[12],
+    backgroundColor: colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2ddd8',
+    borderBottomColor: colors.border,
   },
   backText: {
-    fontSize: 16,
-    color: '#c47030',
+    fontSize: fontSizes[16],
+    color: colors.primary,
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: fontSizes[17],
     fontWeight: '600',
-    color: '#3d2c1e',
+    color: colors.text,
   },
   searchIcon: {
-    fontSize: 16,
-    color: '#827066',
+    fontSize: fontSizes[16],
+    color: colors.textSecondary,
     fontWeight: '500',
   },
   searchContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: '#f8f6f3',
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[8],
+    backgroundColor: colors.background,
   },
   searchInput: {
-    backgroundColor: '#fdfcfb',
-    borderRadius: 10,
-    paddingHorizontal: 16,
+    backgroundColor: colors.surface,
+    borderRadius: radius[10],
+    paddingHorizontal: spacing[16],
     paddingVertical: 0,
     height: 44,
-    fontSize: 16,
-    color: '#3d2c1e',
+    fontSize: fontSizes[16],
+    color: colors.text,
     borderWidth: 1,
-    borderColor: '#e2ddd8',
+    borderColor: colors.border,
   },
   content: {
     flex: 1,
@@ -421,200 +422,200 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   activeFilters: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[8],
   },
   filterSummary: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 10,
+    gap: spacing[8],
+    marginBottom: spacing[10],
   },
   filterPill: {
-    fontSize: 12,
-    color: '#6e5747',
-    backgroundColor: '#efe6dd',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
+    fontSize: fontSizes[12],
+    color: colors.textWarmDark,
+    backgroundColor: colors.chipSurface,
+    paddingHorizontal: spacing[10],
+    paddingVertical: spacing[6],
+    borderRadius: radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing[4],
   },
   filterPillText: {
-    fontSize: 12,
-    color: '#6e5747',
+    fontSize: fontSizes[12],
+    color: colors.textWarmDark,
   },
   filterPillClose: {
-    fontSize: 14,
-    color: '#a89080',
+    fontSize: fontSizes[14],
+    color: colors.textTertiary,
     fontWeight: '600',
   },
   clearFiltersText: {
-    fontSize: 13,
-    color: '#c47030',
+    fontSize: fontSizes[13],
+    color: colors.primary,
     fontWeight: '600',
   },
   errorCard: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: '#fff4ee',
+    marginHorizontal: spacing[16],
+    marginTop: spacing[12],
+    padding: spacing[14],
+    borderRadius: radius[12],
+    backgroundColor: colors.errorSurface,
     borderWidth: 1,
-    borderColor: 'rgba(196, 112, 48, 0.25)',
+    borderColor: alpha(colors.primary, 0.25),
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 12,
+    gap: spacing[12],
   },
   errorText: {
     flex: 1,
-    fontSize: 13,
-    color: '#8a4d22',
+    fontSize: fontSizes[13],
+    color: colors.errorText,
   },
   retryText: {
-    fontSize: 13,
-    color: '#c47030',
+    fontSize: fontSizes[13],
+    color: colors.primary,
     fontWeight: '600',
   },
   tagsSection: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[8],
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: fontSizes[13],
     fontWeight: '600',
-    color: '#827066',
-    marginBottom: 10,
-    paddingHorizontal: 4,
+    color: colors.textSecondary,
+    marginBottom: spacing[10],
+    paddingHorizontal: spacing[4],
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   tagsContainer: {
-    paddingVertical: 8,
+    paddingVertical: spacing[8],
   },
   sectionHint: {
-    fontSize: 12,
-    color: '#a89080',
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    fontSize: fontSizes[12],
+    color: colors.textTertiary,
+    marginBottom: spacing[8],
+    paddingHorizontal: spacing[4],
   },
   section: {
-    paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[20],
   },
   rowWrapper: {
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing[16],
   },
   rowSeparator: {
     height: 12,
   },
   emptyWrapper: {
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing[16],
   },
   bottomPadding: {
     height: 40,
   },
   monthPickerRow: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[8],
   },
   monthPickerButton: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[8],
+    borderRadius: radius[20],
     borderWidth: 1,
-    borderColor: '#e2ddd8',
-    backgroundColor: '#fdfcfb',
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   monthPickerButtonActive: {
-    backgroundColor: '#c47030',
-    borderColor: '#c47030',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   monthPickerText: {
-    fontSize: 14,
-    color: '#3d2c1e',
+    fontSize: fontSizes[14],
+    color: colors.text,
   },
   monthPickerTextActive: {
-    color: '#fff',
+    color: colors.white,
     fontWeight: '500',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: alpha(colors.black, 0.5),
     justifyContent: 'center',
     alignItems: 'center',
   },
   monthPickerModal: {
-    backgroundColor: '#fdfcfb',
-    borderRadius: 16,
-    padding: 24,
+    backgroundColor: colors.surface,
+    borderRadius: radius[16],
+    padding: spacing[24],
     width: 300,
     alignItems: 'center',
   },
   monthPickerTitle: {
-    fontSize: 18,
+    fontSize: fontSizes[18],
     fontWeight: '600',
-    color: '#3d2c1e',
-    marginBottom: 20,
+    color: colors.text,
+    marginBottom: spacing[20],
   },
   yearRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: spacing[16],
   },
   yearButton: {
-    padding: 8,
+    padding: spacing[8],
   },
   yearButtonText: {
-    fontSize: 16,
-    color: '#c47030',
+    fontSize: fontSizes[16],
+    color: colors.primary,
   },
   yearText: {
-    fontSize: 18,
+    fontSize: fontSizes[18],
     fontWeight: '500',
-    color: '#3d2c1e',
-    marginHorizontal: 20,
+    color: colors.text,
+    marginHorizontal: spacing[20],
   },
   monthGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing[8],
   },
   monthButton: {
     width: 60,
     height: 40,
-    borderRadius: 8,
+    borderRadius: radius[8],
     borderWidth: 1,
-    borderColor: '#e2ddd8',
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   monthButtonActive: {
-    backgroundColor: '#c47030',
-    borderColor: '#c47030',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   monthButtonText: {
-    fontSize: 14,
-    color: '#3d2c1e',
+    fontSize: fontSizes[14],
+    color: colors.text,
   },
   monthButtonTextActive: {
-    color: '#fff',
+    color: colors.white,
     fontWeight: '500',
   },
   confirmButton: {
-    marginTop: 20,
-    backgroundColor: '#c47030',
-    borderRadius: 8,
-    paddingHorizontal: 40,
-    paddingVertical: 12,
+    marginTop: spacing[20],
+    backgroundColor: colors.primary,
+    borderRadius: radius[8],
+    paddingHorizontal: spacing[40],
+    paddingVertical: spacing[12],
   },
   confirmButtonText: {
-    color: '#fff',
-    fontSize: 16,
+    color: colors.white,
+    fontSize: fontSizes[16],
     fontWeight: '600',
   },
 });

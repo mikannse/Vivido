@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { DiaryEntry } from '../types';
+import { colors, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
 
 export interface DiscoveryRowProps {
   diary: DiaryEntry;
@@ -81,36 +82,36 @@ export const DiscoveryRow = React.memo(DiscoveryRowComponent, areDiscoveryRowPro
 
 const styles = StyleSheet.create({
   diaryItem: {
-    backgroundColor: '#fdfcfb',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: colors.surface,
+    borderRadius: radius[12],
+    padding: spacing[16],
     borderWidth: 1,
-    borderColor: 'rgba(210, 195, 175, 0.4)',
+    borderColor: alpha(colors.borderWarm, 0.4),
   },
   diaryTitle: {
-    fontSize: 16,
+    fontSize: fontSizes[16],
     fontWeight: '600',
-    color: '#3d2c1e',
-    marginBottom: 4,
+    color: colors.text,
+    marginBottom: spacing[4],
   },
   diaryDate: {
-    fontSize: 12,
-    color: '#a89080',
-    marginBottom: 8,
+    fontSize: fontSizes[12],
+    color: colors.textTertiary,
+    marginBottom: spacing[8],
   },
   diaryPreview: {
-    fontSize: 14,
-    color: '#827066',
-    lineHeight: 20,
+    fontSize: fontSizes[14],
+    color: colors.textSecondary,
+    lineHeight: lineHeights[20],
   },
   diaryTags: {
     flexDirection: 'row',
-    marginTop: 8,
-    gap: 6,
+    marginTop: spacing[8],
+    gap: spacing[6],
   },
   tagDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: radius[4],
   },
 });

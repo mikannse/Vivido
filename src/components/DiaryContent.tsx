@@ -1,12 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { colors, fontFamilies, fontSizes, lineHeights, spacing } from '../theme';
 
 interface Props {
   content: string;
 }
 
-const TEXT_PRIMARY = '#3d2c1e';
-const TEXT_MUTED = '#7a6250';
+const TEXT_PRIMARY = colors.text;
+const TEXT_MUTED = colors.textWarm;
 
 const SHORT_PARAGRAPH_THRESHOLD = 25;
 
@@ -47,20 +48,20 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   paragraph: {
-    fontSize: 17,
+    fontSize: fontSizes[17],
     color: TEXT_PRIMARY,
-    lineHeight: 34,
-    fontFamily: 'LXGWWenKaiLite',
+    lineHeight: lineHeights[34],
+    fontFamily: fontFamilies.body,
     letterSpacing: 0.3,
-    marginBottom: 16,
+    marginBottom: spacing[16],
     textAlign: 'justify',
   },
   shortParagraph: {
     textAlign: 'center',
     color: TEXT_MUTED,
-    fontSize: 16,
-    lineHeight: 32,
-    marginBottom: 20,
-    marginTop: 4,
+    fontSize: fontSizes[16],
+    lineHeight: lineHeights[32],
+    marginBottom: spacing[20],
+    marginTop: spacing[4],
   },
 });

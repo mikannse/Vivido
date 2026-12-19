@@ -1,0 +1,94 @@
+/**
+ * E05.2 INV-5 baseline harness (archived copy: evidence/e05.2-before-measurement.measure.test.tsx.txt).
+ * Reproduce: `git show 9274c03:src/components/VideoPoster.tsx > tests/__baseline_video_poster__.tsx`
+ * then copy this file to `tests/__baseline-video-poster.measure.test.tsx` and run
+ * `npx jest tests/__baseline-video-poster.measure.test.tsx --runInBand`.
+ *
+ * 改前 VideoPoster 每次挂载（缺 thumbnail + enableGeneratedThumbnail）都会调用一次
+ * generateThumbnailsAsync；本 harness 用它统计「2 次顺序挂载 / 2 次并发挂载」的调用次数。
+ */
+import { act } from 'react';
+import { create } from 'react-test-renderer';
+import type { ReactTestRenderer } from 'react-test-renderer';
+import { useVideoPlayer } from 'expo-video';
+import { VideoPoster } from './__baseline_video_poster__';
+
+let mockGenerateCount = 0;
+
+jest.mock('expo-video', () => ({
+  useVideoPlayer: jest.fn(() => ({
+    generateThumbnailsAsync: jest.fn(async () => {
+      mockGenerateCount += 1;
+      return [];
+    }),
+    release: jest.fn(),
+  })),
+}));
+
+jest.mock('expo-image', () => {
+  const actualReact = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    Image: (props: Record<string, unknown>) => actualReact.createElement(View, props),
+  };
+});
+
+const flush = async (): Promise<void> => {
+  await act(async () => {
+    for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  });
+};
+
+const mount = async (): Promise<ReactTestRenderer> => {
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(
+      <VideoPoster
+        videoUri="file:///picker/clip.mp4"
+        enableGeneratedThumbnail
+        style={{ width: 320, height: 240 }}
+      />,
+    );
+    for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  });
+  await flush();
+  return renderer;
+};
+
+beforeEach(() => {
+  mockGenerateCount = 0;
+  jest.clearAllMocks();
+});
+
+it('BEFORE baseline: 2 sequential mounts of a missing-poster video -> 2 generateThumbnailsAsync calls', async () => {
+  const first = await mount();
+  await act(async () => {
+    first.unmount();
+  });
+  const second = await mount();
+  await act(async () => {
+    second.unmount();
+  });
+
+  expect(useVideoPlayer).toHaveBeenCalled();
+  expect(mockGenerateCount).toBe(2);
+  console.log('[BEFORE] sequential 2 mounts -> generateThumbnailsAsync calls =', mockGenerateCount);
+});
+
+it('BEFORE baseline: 2 concurrent mounts of the same missing-poster video -> 2 generateThumbnailsAsync calls', async () => {
+  let a!: ReactTestRenderer;
+  let b!: ReactTestRenderer;
+  await act(async () => {
+    a = create(<VideoPoster videoUri="file:///picker/clip.mp4" enableGeneratedThumbnail />);
+    b = create(<VideoPoster videoUri="file:///picker/clip.mp4" enableGeneratedThumbnail />);
+    for (let i = 0; i < 12; i += 1) await Promise.resolve();
+  });
+  await flush();
+
+  expect(mockGenerateCount).toBe(2);
+  console.log('[BEFORE] concurrent 2 mounts -> generateThumbnailsAsync calls =', mockGenerateCount);
+  await act(async () => {
+    a.unmount();
+    b.unmount();
+  });
+});

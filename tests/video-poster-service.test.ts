@@ -5,8 +5,10 @@
 import { getInfoAsync } from 'expo-file-system/legacy';
 import {
   findStoredVideoPoster,
+  isVideoPosterFileAvailable,
   isVideoPosterInFlight,
   runVideoPosterTask,
+  VIDEO_POSTER_TASK_TIMEOUT_MS,
 } from '../src/services/videoPoster';
 import { getVideoPosterUri } from '../src/services/storage';
 
@@ -53,7 +55,7 @@ afterEach(() => {
 describe('findStoredVideoPoster', () => {
   it('确定性海报文件存在 → 返回该 URI；不存在 → null', async () => {
     const posterUri = getVideoPosterUri('media-1');
-    expect(posterUri).toBe('file:///documents/media/video-poster-media-1.jpg');
+    expect(posterUri).toMatch(/^file:\/\/\/documents\/media\/video-poster-[0-9a-f]+\.jpg$/);
 
     mockFiles.add(posterUri);
     await expect(findStoredVideoPoster('media-1')).resolves.toBe(posterUri);
@@ -71,6 +73,81 @@ describe('findStoredVideoPoster', () => {
   it('空 mediaId 直接返回 null，不访问文件系统', async () => {
     await expect(findStoredVideoPoster('')).resolves.toBeNull();
     expect(mockedGetInfoAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('isVideoPosterFileAvailable', () => {
+  it('文件存在 → true；不存在 → false；检查失败 → false（不抛错）', async () => {
+    const uri = 'file:///documents/media/video-poster-deadbeef.jpg';
+    mockFiles.add(uri);
+    await expect(isVideoPosterFileAvailable(uri)).resolves.toBe(true);
+    await expect(isVideoPosterFileAvailable('file:///documents/media/missing.jpg')).resolves.toBe(
+      false,
+    );
+
+    mockedGetInfoAsync.mockRejectedValueOnce(new Error('fs down'));
+    await expect(isVideoPosterFileAvailable(uri)).resolves.toBe(false);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      'Failed to check video poster file:',
+      expect.any(Error),
+    );
+  });
+
+  it('空 URI → false，不访问文件系统', async () => {
+    await expect(isVideoPosterFileAvailable('')).resolves.toBe(false);
+    expect(mockedGetInfoAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('runVideoPosterTask 整体超时（快速评审 #3）', () => {
+  it('任务永不返回时在 timeoutMs 后 settle 为 null、清注册表、可重新发起', async () => {
+    jest.useFakeTimers();
+    try {
+      const stuck = jest.fn(() => new Promise<string | null>(() => {}));
+      const first = runVideoPosterTask('media-stuck', stuck, 50);
+      const second = runVideoPosterTask('media-stuck', stuck, 50);
+
+      expect(second).toBe(first);
+      expect(isVideoPosterInFlight('media-stuck')).toBe(true);
+
+      await jest.advanceTimersByTimeAsync(50);
+
+      await expect(first).resolves.toBeNull();
+      expect(isVideoPosterInFlight('media-stuck')).toBe(false);
+      expect(stuck).toHaveBeenCalledTimes(1);
+      expect(consoleWarnSpy).toHaveBeenCalledWith('Video poster task timed out:', 'media-stuck');
+
+      // 超时清除注册表 → 下一次请求能重新发起（不被永久卡住）。
+      const retry = jest.fn(async () => 'poster.jpg');
+      await expect(runVideoPosterTask('media-stuck', retry)).resolves.toBe('poster.jpg');
+      expect(retry).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('默认超时是 10s 量级（与 8s onDisplay 闸门一致，8–10s 之间）', () => {
+    expect(VIDEO_POSTER_TASK_TIMEOUT_MS).toBe(10000);
+  });
+
+  it('超时后底层任务才 resolve：已 settle 的 Promise 保持 null，注册表保持空', async () => {
+    jest.useFakeTimers();
+    try {
+      const deferred = createDeferred<string | null>();
+      const task = jest.fn(() => deferred.promise);
+      const taskPromise = runVideoPosterTask('media-late', task, 20);
+
+      await jest.advanceTimersByTimeAsync(20);
+      await expect(taskPromise).resolves.toBeNull();
+      expect(isVideoPosterInFlight('media-late')).toBe(false);
+
+      deferred.resolve('late.jpg');
+      await Promise.resolve();
+      await expect(taskPromise).resolves.toBeNull();
+      expect(isVideoPosterInFlight('media-late')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

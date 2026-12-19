@@ -3,7 +3,16 @@ import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Animated } from '
 import { Image } from 'expo-image';
 import { MediaItem } from '../types';
 import { getOrderedMedia } from '../utils/media';
-import { typography } from '../theme';
+import {
+  colors,
+  typography,
+  fontSizes,
+  lineHeights,
+  spacing,
+  radius,
+  shadows,
+  alpha,
+} from '../theme';
 import { useAppStartup } from '../contexts/AppStartupContext';
 import { VideoPoster } from './VideoPoster';
 
@@ -23,9 +32,9 @@ const CARD_WIDTH = width - 32;
 const MEDIA_HEIGHT = CARD_WIDTH * 0.55;
 
 // Brand colors
-const BRAND_GOLD = '#c47030';
-const TEXT_PRIMARY = '#3d2c1e';
-const TEXT_SECONDARY = '#827066';
+const BRAND_GOLD = colors.primary;
+const TEXT_PRIMARY = colors.text;
+const TEXT_SECONDARY = colors.textSecondary;
 
 const formatMonthDay = (timestamp: number): { day: string; month: string } => {
   const date = new Date(timestamp);
@@ -220,18 +229,14 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) =>
 const styles = StyleSheet.create({
   container: {
     width: CARD_WIDTH,
-    backgroundColor: '#fdfcfb',
-    borderRadius: 20,
-    marginHorizontal: 16,
-    marginVertical: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius[20],
+    marginHorizontal: spacing[16],
+    marginVertical: spacing[10],
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(210, 195, 175, 0.3)',
-    shadowColor: TEXT_PRIMARY,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    borderColor: alpha(colors.borderWarm, 0.3),
+    ...shadows.card,
   },
   mediaContainer: {
     width: '100%',
@@ -245,7 +250,7 @@ const styles = StyleSheet.create({
   duoContainer: {
     flexDirection: 'row',
     height: '100%',
-    gap: 2,
+    gap: spacing[2],
   },
   duoImage: {
     flex: 1,
@@ -254,7 +259,7 @@ const styles = StyleSheet.create({
   collageContainer: {
     flex: 1,
     flexDirection: 'row',
-    gap: 2,
+    gap: spacing[2],
   },
   collageMain: {
     flex: 2,
@@ -262,7 +267,7 @@ const styles = StyleSheet.create({
   },
   collageSubContainer: {
     flex: 1,
-    gap: 2,
+    gap: spacing[2],
   },
   collageSub: {
     flex: 1,
@@ -275,88 +280,84 @@ const styles = StyleSheet.create({
   goldCircle: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius[22],
     backgroundColor: BRAND_GOLD,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 5,
+    ...shadows.playSmall,
   },
   playIcon: {
-    fontSize: 16,
-    color: '#fff',
-    marginLeft: 2,
+    fontSize: fontSizes[16],
+    color: colors.white,
+    marginLeft: spacing[2],
   },
   content: {
     flexDirection: 'row',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    paddingVertical: spacing[16],
+    paddingHorizontal: spacing[16],
     alignItems: 'flex-start',
   },
   artisticDate: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginRight: 14,
+    marginRight: spacing[14],
   },
   dayNumber: {
-    fontSize: 28,
+    fontSize: fontSizes[28],
     fontWeight: '700',
     color: BRAND_GOLD,
-    lineHeight: 32,
+    lineHeight: lineHeights[32],
   },
   dateRight: {
-    marginLeft: 6,
+    marginLeft: spacing[6],
   },
   monthText: {
-    fontSize: 13,
+    fontSize: fontSizes[13],
     color: TEXT_SECONDARY,
   },
   weekDayText: {
-    fontSize: 11,
+    fontSize: fontSizes[11],
     color: TEXT_SECONDARY,
-    marginTop: 1,
+    marginTop: spacing[1],
   },
   textContent: {
     flex: 1,
   },
   title: {
-    fontSize: 17,
+    fontSize: fontSizes[17],
     fontWeight: '600',
     color: TEXT_PRIMARY,
-    marginBottom: 6,
-    lineHeight: 22,
+    marginBottom: spacing[6],
+    lineHeight: lineHeights[22],
   },
   preview: {
-    fontSize: 14,
+    fontSize: fontSizes[14],
     color: TEXT_SECONDARY,
-    lineHeight: 20,
+    lineHeight: lineHeights[20],
   },
   audioTag: {
     alignSelf: 'flex-start',
-    marginTop: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: 'rgba(196, 112, 48, 0.1)',
+    marginTop: spacing[8],
+    paddingHorizontal: spacing[8],
+    paddingVertical: spacing[3],
+    borderRadius: radius.pill,
+    backgroundColor: alpha(colors.primary, 0.1),
   },
   audioTagText: {
-    fontSize: 11,
+    fontSize: fontSizes[11],
     color: BRAND_GOLD,
   },
   mediaCountBadge: {
     position: 'absolute',
     bottom: 16,
     right: 16,
-    backgroundColor: 'rgba(196, 112, 48, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
+    backgroundColor: alpha(colors.primary, 0.12),
+    paddingHorizontal: spacing[8],
+    paddingVertical: spacing[4],
+    borderRadius: radius[10],
   },
   mediaCountText: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: BRAND_GOLD,
     fontWeight: '600',
   },

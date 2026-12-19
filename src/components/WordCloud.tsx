@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { colors, typography } from '../theme';
+import { colors, typography, spacing, radius } from '../theme';
 import type { WordFrequency } from '../types';
 
 interface WordCloudProps {
@@ -74,8 +74,8 @@ export const WordCloud: React.FC<WordCloudProps> = ({ data, onWordPress }) => {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: radius[12],
+    padding: spacing[16],
     minHeight: 120,
   },
   cloud: {
@@ -83,11 +83,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 8,
+    gap: spacing[12],
+    paddingVertical: spacing[8],
   },
   word: {
     ...typography.body,
-    marginHorizontal: 4,
+    marginHorizontal: spacing[4],
   },
 });

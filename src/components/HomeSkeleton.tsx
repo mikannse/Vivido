@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { colors, spacing, radius } from '../theme';
 
 const SKELETON_BLOCKS = [0, 1, 2, 3];
 
@@ -29,38 +30,38 @@ export const HomeSkeleton: React.FC<HomeSkeletonProps> = ({ width }) => (
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    gap: 16,
+    paddingHorizontal: spacing[20],
+    paddingTop: spacing[18],
+    gap: spacing[16],
   },
   card: {
-    backgroundColor: '#f1ede8',
-    borderRadius: 18,
-    padding: 16,
-    gap: 10,
+    backgroundColor: colors.skeletonSurface,
+    borderRadius: radius[18],
+    padding: spacing[16],
+    gap: spacing[10],
   },
   dateLine: {
     width: 60,
     height: 12,
-    borderRadius: 6,
-    backgroundColor: '#e4ded7',
+    borderRadius: radius[6],
+    backgroundColor: colors.skeletonBar,
   },
   titleLine: {
     width: '58%',
     height: 20,
-    borderRadius: 8,
-    backgroundColor: '#e4ded7',
+    borderRadius: radius[8],
+    backgroundColor: colors.skeletonBar,
   },
   bodyLine: {
     width: '100%',
     height: 12,
-    borderRadius: 6,
-    backgroundColor: '#e9e3dc',
+    borderRadius: radius[6],
+    backgroundColor: colors.skeletonBarSoft,
   },
   bodyLineShort: {
     width: '72%',
     height: 12,
-    borderRadius: 6,
-    backgroundColor: '#e9e3dc',
+    borderRadius: radius[6],
+    backgroundColor: colors.skeletonBarSoft,
   },
 });

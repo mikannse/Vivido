@@ -25,6 +25,7 @@ import {
 import { getAllDiaries } from '../services/database';
 import { APP_VERSION } from '../constants';
 import { StyledDialog } from '../components/StyledDialog';
+import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
 
 const LARGE_BACKUP_THRESHOLD_BYTES = 50 * 1024 * 1024;
 
@@ -168,12 +169,12 @@ export const SettingsScreen: React.FC = () => {
             </View>
             {estimating ? (
               <View style={styles.progressContainer}>
-                <ActivityIndicator size="small" color="#c47030" />
+                <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={styles.progressText}>正在估算大小...</Text>
               </View>
             ) : exporting ? (
               <View style={styles.progressContainer}>
-                <ActivityIndicator size="small" color="#c47030" />
+                <ActivityIndicator size="small" color={colors.primary} />
                 {exportProgress && (
                   <Text style={styles.progressText}>
                     正在导出 {exportProgress.current}/{exportProgress.total}...
@@ -197,7 +198,7 @@ export const SettingsScreen: React.FC = () => {
               </Text>
             </View>
             {restoring ? (
-              <ActivityIndicator size="small" color="#c47030" />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
               <Text style={styles.arrow}>{'>'}</Text>
             )}
@@ -321,59 +322,59 @@ export const SettingsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f6f3',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#f8f6f3',
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[12],
+    backgroundColor: colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2ddd8',
+    borderBottomColor: colors.border,
   },
   backText: {
-    fontSize: 16,
-    color: '#c47030',
+    fontSize: fontSizes[16],
+    color: colors.primary,
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: fontSizes[17],
     fontWeight: '600',
-    color: '#3d2c1e',
+    color: colors.text,
   },
   placeholder: {
     width: 40,
   },
   content: {
     flex: 1,
-    padding: 20,
+    padding: spacing[20],
   },
   section: {
-    marginBottom: 32,
+    marginBottom: spacing[32],
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: fontSizes[13],
     fontWeight: '600',
-    color: '#827066',
-    marginBottom: 10,
-    paddingHorizontal: 4,
+    color: colors.textSecondary,
+    marginBottom: spacing[10],
+    paddingHorizontal: spacing[4],
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   item: {
-    backgroundColor: '#fdfcfb',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    backgroundColor: colors.surface,
+    paddingVertical: spacing[16],
+    paddingHorizontal: spacing[16],
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: radius[12],
     borderWidth: 1,
-    borderColor: 'rgba(210, 195, 175, 0.4)',
+    borderColor: alpha(colors.borderWarm, 0.4),
   },
   lastItem: {
-    marginTop: 2,
+    marginTop: spacing[2],
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
   },
@@ -381,41 +382,41 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   itemText: {
-    fontSize: 16,
-    color: '#3d2c1e',
+    fontSize: fontSizes[16],
+    color: colors.text,
   },
   itemDescription: {
-    fontSize: 12,
-    color: '#827066',
-    marginTop: 4,
+    fontSize: fontSizes[12],
+    color: colors.textSecondary,
+    marginTop: spacing[4],
   },
   itemValue: {
-    fontSize: 16,
-    color: '#827066',
+    fontSize: fontSizes[16],
+    color: colors.textSecondary,
   },
   arrow: {
-    fontSize: 18,
-    color: '#c4b8ae',
+    fontSize: fontSizes[18],
+    color: colors.textDisabled,
     fontWeight: '300',
   },
   progressContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing[8],
   },
   progressText: {
-    fontSize: 13,
-    color: '#c47030',
-    fontFamily: 'LXGWWenKaiLite',
+    fontSize: fontSizes[13],
+    color: colors.primary,
+    fontFamily: fontFamilies.body,
   },
   githubItem: {
     justifyContent: 'flex-start',
-    gap: 12,
+    gap: spacing[12],
   },
   githubIcon: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: radius[14],
   },
   githubTextContainer: {
     flex: 1,

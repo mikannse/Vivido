@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { colors, fontFamilies, fontSizes, spacing, radius, shadows, alpha } from '../theme';
 
-const BRAND_GOLD = '#c47030';
+const BRAND_GOLD = colors.primary;
 
 // Vivido watermark - subtle branding for detail views
 export const VividoWatermark = () => (
@@ -29,29 +30,26 @@ export const GoldBadge = ({ text }: { text: string }) => (
 const styles = StyleSheet.create({
   watermark: {
     alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: spacing[16],
+    marginBottom: spacing[8],
   },
   watermarkText: {
-    fontSize: 14,
-    color: 'rgba(196, 112, 48, 0.35)',
-    fontFamily: 'PlayfairDisplay',
+    fontSize: fontSizes[14],
+    color: alpha(colors.primary, 0.35),
+    fontFamily: fontFamilies.appName,
     letterSpacing: 2,
   },
   glowContainer: {
-    shadowColor: BRAND_GOLD,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 20,
-    elevation: 4,
+    ...shadows.glow,
   },
   badge: {
-    backgroundColor: 'rgba(196, 112, 48, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    backgroundColor: alpha(colors.primary, 0.12),
+    paddingHorizontal: spacing[10],
+    paddingVertical: spacing[4],
+    borderRadius: radius[12],
   },
   badgeText: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: BRAND_GOLD,
     fontWeight: '600',
   },

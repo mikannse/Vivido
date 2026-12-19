@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { TimeFilter } from '../types';
+import { colors, fontSizes, spacing, radius } from '../theme';
 
 interface FilterChipsProps {
   selected: TimeFilter;
@@ -38,29 +39,29 @@ export const FilterChips: React.FC<FilterChipsProps> = ({ selected, onSelect }) 
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 8,
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[8],
+    gap: spacing[8],
   },
   chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[8],
+    borderRadius: radius[20],
     borderWidth: 1,
-    borderColor: '#e2ddd8',
-    backgroundColor: '#fdfcfb',
-    marginRight: 8,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginRight: spacing[8],
   },
   chipSelected: {
-    backgroundColor: '#c47030',
-    borderColor: '#c47030',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipText: {
-    fontSize: 14,
-    color: '#3d2c1e',
+    fontSize: fontSizes[14],
+    color: colors.text,
   },
   chipTextSelected: {
-    color: '#fff',
+    color: colors.white,
     fontWeight: '500',
   },
 });

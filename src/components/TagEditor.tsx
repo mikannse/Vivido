@@ -3,6 +3,7 @@ import { View, Text, TextInput, StyleSheet, TouchableOpacity, ScrollView } from 
 import { useFocusEffect } from '@react-navigation/native';
 import { Tag } from '../types';
 import { getAllTags, createTag } from '../services/database';
+import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
 
 interface TagEditorProps {
   selectedTags: Tag[];
@@ -84,7 +85,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange
             value={newTagName}
             onChangeText={setNewTagName}
             placeholder="输入标签名称"
-            placeholderTextColor="#a89080"
+            placeholderTextColor={colors.textTertiary}
             autoFocus
             multiline={false}
             numberOfLines={1}
@@ -136,107 +137,107 @@ export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange
   );
 };
 
-const PAPER_BG = '#f5f0e6';
-const TEXT_PRIMARY = '#3d2c1e';
-const TEXT_SECONDARY = '#7a6250';
-const TEXT_MUTED = '#a48a74';
-const BRAND_GOLD = '#c47030';
+const PAPER_BG = colors.paper;
+const TEXT_PRIMARY = colors.text;
+const TEXT_SECONDARY = colors.textWarm;
+const TEXT_MUTED = colors.textMuted;
+const BRAND_GOLD = colors.primary;
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[20],
     backgroundColor: PAPER_BG,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing[12],
   },
   label: {
-    fontSize: 14,
+    fontSize: fontSizes[14],
     fontWeight: '600',
     color: TEXT_SECONDARY,
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   addButton: {
-    fontSize: 14,
+    fontSize: fontSizes[14],
     color: BRAND_GOLD,
     fontWeight: '500',
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   inputRow: {
     flexDirection: 'row',
-    marginBottom: 12,
-    gap: 8,
+    marginBottom: spacing[12],
+    gap: spacing[8],
   },
   input: {
     flex: 1,
-    backgroundColor: 'rgba(253, 252, 251, 0.6)',
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    backgroundColor: alpha(colors.surface, 0.6),
+    borderRadius: radius[8],
+    paddingHorizontal: spacing[12],
     paddingVertical: 0,
     height: 40,
-    fontSize: 14,
+    fontSize: fontSizes[14],
     color: TEXT_PRIMARY,
     borderWidth: 1,
-    borderColor: 'rgba(196, 112, 48, 0.15)',
-    fontFamily: 'LXGWWenKaiLite',
+    borderColor: alpha(colors.primary, 0.15),
+    fontFamily: fontFamilies.body,
   },
   createButton: {
-    backgroundColor: '#c47030',
-    borderRadius: 8,
-    paddingHorizontal: 16,
+    backgroundColor: colors.primary,
+    borderRadius: radius[8],
+    paddingHorizontal: spacing[16],
     justifyContent: 'center',
   },
   createButtonText: {
-    color: '#fff',
-    fontSize: 14,
+    color: colors.white,
+    fontSize: fontSizes[14],
     fontWeight: '500',
-    fontFamily: 'LXGWWenKaiLite',
+    fontFamily: fontFamilies.body,
   },
   tagsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
+    gap: spacing[8],
+    marginBottom: spacing[12],
   },
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[6],
+    borderRadius: radius[16],
     borderWidth: 1,
   },
   tagText: {
-    fontSize: 13,
+    fontSize: fontSizes[13],
     fontWeight: '500',
   },
   removeIcon: {
-    marginLeft: 4,
-    fontSize: 16,
+    marginLeft: spacing[4],
+    fontSize: fontSizes[16],
     fontWeight: '600',
   },
   availableContainer: {
-    marginTop: 4,
+    marginTop: spacing[4],
   },
   availableLabel: {
-    fontSize: 12,
+    fontSize: fontSizes[12],
     color: TEXT_MUTED,
-    marginBottom: 8,
-    fontFamily: 'LXGWWenKaiLite',
+    marginBottom: spacing[8],
+    fontFamily: fontFamilies.body,
   },
   availableTag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[6],
+    borderRadius: radius[16],
     borderWidth: 1,
     borderStyle: 'dashed',
-    marginRight: 8,
+    marginRight: spacing[8],
   },
   availableTagText: {
-    fontSize: 13,
+    fontSize: fontSizes[13],
   },
 });

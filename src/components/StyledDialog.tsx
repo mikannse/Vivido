@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { colors, fontSizes, lineHeights, spacing, radius, shadows, alpha } from '../theme';
 
 interface DialogButton {
   text: string;
@@ -23,11 +24,11 @@ interface StyledDialogProps {
   onDismiss?: () => void;
 }
 
-const BRAND_GOLD = '#c47030';
-const TEXT_PRIMARY = '#3d2c1e';
-const TEXT_SECONDARY = '#827066';
-const BG_CARD = '#fdfcfb';
-const BG_OVERLAY = 'rgba(0, 0, 0, 0.5)';
+const BRAND_GOLD = colors.primary;
+const TEXT_PRIMARY = colors.text;
+const TEXT_SECONDARY = colors.textSecondary;
+const BG_CARD = colors.surface;
+const BG_OVERLAY = alpha(colors.black, 0.5);
 
 export const StyledDialog: React.FC<StyledDialogProps> = ({
   visible,
@@ -129,63 +130,59 @@ const styles = StyleSheet.create({
   dialog: {
     width: 280,
     backgroundColor: BG_CARD,
-    borderRadius: 16,
+    borderRadius: radius[16],
     overflow: 'hidden',
-    shadowColor: TEXT_PRIMARY,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
+    ...shadows.dialog,
   },
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 16,
+    paddingHorizontal: spacing[20],
+    paddingTop: spacing[24],
+    paddingBottom: spacing[16],
   },
   title: {
-    fontSize: 18,
+    fontSize: fontSizes[18],
     fontWeight: '600',
     color: TEXT_PRIMARY,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing[8],
   },
   message: {
-    fontSize: 14,
+    fontSize: fontSizes[14],
     color: TEXT_SECONDARY,
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: lineHeights[20],
   },
   buttonContainer: {
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#e2ddd8',
+    borderTopColor: colors.border,
   },
   buttonContainerStacked: {
     flexDirection: 'column',
   },
   button: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: spacing[14],
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonStacked: {
     flex: 0,
-    paddingVertical: 15,
+    paddingVertical: spacing[15],
   },
   buttonBorder: {
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: '#e2ddd8',
+    borderRightColor: colors.border,
   },
   buttonStackBorder: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e2ddd8',
+    borderBottomColor: colors.border,
   },
   buttonDefault: {},
   buttonCancel: {},
   buttonDestructive: {},
   buttonText: {
-    fontSize: 16,
+    fontSize: fontSizes[16],
     fontWeight: '500',
   },
   textDefault: {
@@ -195,6 +192,6 @@ const styles = StyleSheet.create({
     color: TEXT_SECONDARY,
   },
   textDestructive: {
-    color: '#d32f2f',
+    color: colors.danger,
   },
 });

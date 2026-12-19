@@ -710,9 +710,14 @@ export const updateDiary = async (entry: DiaryEntry): Promise<void> => {
 
 /**
  * 只更新 media 行的 thumbnail（视频海报落盘后调用），不触碰日记内容/媒体顺序。
- * 只有值确实变化时才 bump E02.1 的日记数据版本：Home 下次 focus 会重新取到
- * thumbnail，之后 diary 对象自带缩略图 → 不会再次生成（无循环）。
- * 未保存的 Editor 新媒体在 media 表中还没有行 → changes=0，不 bump。
+ *
+ * 不 bump E02.1 的 diaryDataVersion：thumbnail 不是日记文本，不应让 Discovery 的
+ * 词频缓存（按 diary data version + 本地日窗口缓存）失效，也不应让 Home 列表为了
+ * 一张封面整组重载；显示侧靠本地 poster 状态 + 确定性文件回退复用即可。
+ * 返回 true 表示 media 行存在、已指向 thumbnailUri（SQLite changes 统计匹配行，
+ * 同值更新也返回 1）；false 表示该行已不存在（例如生成期间日记被删除）——
+ * 调用方据此删掉刚写入的海报文件，避免留下无主海报。
+ * 未保存的 Editor 新媒体在 media 表中还没有行，Editor 不调用本 helper。
  */
 export const updateMediaThumbnail = async (
   mediaId: string,
@@ -720,15 +725,11 @@ export const updateMediaThumbnail = async (
 ): Promise<boolean> => {
   if (!db) throw new Error('Database not initialized');
 
-  const result = await db.runAsync(
-    'UPDATE media SET thumbnail = ? WHERE id = ? AND (thumbnail IS NULL OR thumbnail != ?)',
-    [thumbnailUri, mediaId, thumbnailUri],
-  );
-  const changed = (result.changes ?? 0) > 0;
-  if (changed) {
-    bumpDiaryDataVersion();
-  }
-  return changed;
+  const result = await db.runAsync('UPDATE media SET thumbnail = ? WHERE id = ?', [
+    thumbnailUri,
+    mediaId,
+  ]);
+  return (result.changes ?? 0) > 0;
 };
 
 export const deleteDiary = async (id: string): Promise<void> => {

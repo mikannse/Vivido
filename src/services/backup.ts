@@ -14,7 +14,7 @@ import * as Sharing from 'expo-sharing';
 import { getDocumentAsync, DocumentPickerResult } from 'expo-document-picker';
 import { DiaryEntry, MediaItem, Tag } from '../types';
 import { generateId } from '../utils/uuid';
-import { deleteMedia } from './storage';
+import { deleteMedia, getVideoPosterUri } from './storage';
 import { getAllDiaries, getAllTags, replaceAllData, SCHEMA_VERSION } from '../services/database';
 import { getMediaFileExtension, getExtensionFromValue } from '../utils/media';
 import { APP_VERSION } from '../constants';
@@ -538,6 +538,11 @@ export const importBackup = async (
           await deleteMedia(media.uri);
           if (media.thumbnail) {
             await deleteMedia(media.thumbnail);
+          }
+          // E05.2：被备份整库替换掉的旧视频，还要清掉其确定性海报文件（旧
+          // thumbnail 可能为空，或不是 video-poster-<hex>.jpg 这个路径）。
+          if (media.type === 'video') {
+            await deleteMedia(getVideoPosterUri(media.id));
           }
         }
       }

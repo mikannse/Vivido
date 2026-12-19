@@ -13,6 +13,7 @@ import {
 import { Image } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { MediaItem } from '../types';
+import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
 
 interface FullScreenGalleryProps {
   media: MediaItem[];
@@ -202,7 +203,7 @@ export const FullScreenGallery: React.FC<FullScreenGalleryProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'rgba(26, 23, 20, 0.98)',
+    backgroundColor: alpha(colors.galleryBackdrop, 0.98),
   },
   controlsOverlay: {
     position: 'absolute',
@@ -223,45 +224,45 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 50,
-    paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingTop: spacing[50],
+    paddingHorizontal: spacing[20],
+    paddingBottom: spacing[16],
     zIndex: 10,
   },
   closeButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: radius[20],
+    backgroundColor: alpha(colors.white, 0.1),
     justifyContent: 'center',
     alignItems: 'center',
   },
   closeText: {
-    fontSize: 18,
-    color: '#fff',
+    fontSize: fontSizes[18],
+    color: colors.white,
     fontWeight: '300',
   },
   dateText: {
-    marginLeft: 16,
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.7)',
-    fontFamily: 'LXGWWenKaiLite',
+    marginLeft: spacing[16],
+    fontSize: fontSizes[14],
+    color: alpha(colors.white, 0.7),
+    fontFamily: fontFamilies.body,
   },
   pageIndicator: {
     flexDirection: 'row',
     justifyContent: 'center',
-    paddingVertical: 12,
-    gap: 8,
+    paddingVertical: spacing[12],
+    gap: spacing[8],
     zIndex: 10,
   },
   dot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    borderRadius: radius[3],
+    backgroundColor: alpha(colors.white, 0.3),
   },
   activeDot: {
-    backgroundColor: '#c47030',
+    backgroundColor: colors.primary,
     width: 18,
   },
   mediaContainer: {
@@ -281,11 +282,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     top: '50%',
-    marginTop: -25,
+    marginTop: -spacing[25],
     width: 50,
     height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: radius[25],
+    backgroundColor: alpha(colors.black, 0.5),
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
@@ -294,29 +295,29 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 16,
     top: '50%',
-    marginTop: -25,
+    marginTop: -spacing[25],
     width: 50,
     height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: radius[25],
+    backgroundColor: alpha(colors.black, 0.5),
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
   },
   navArrow: {
-    fontSize: 28,
-    color: '#fff',
+    fontSize: fontSizes[28],
+    color: colors.white,
     fontWeight: '300',
   },
   bottomInfo: {
     alignItems: 'center',
-    paddingBottom: 40,
-    paddingVertical: 16,
+    paddingBottom: spacing[40],
+    paddingVertical: spacing[16],
     zIndex: 10,
   },
   counterText: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.6)',
+    fontSize: fontSizes[14],
+    color: alpha(colors.white, 0.6),
   },
   audioPlaceholder: {
     width: width,
@@ -325,13 +326,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   audioPlaceholderIcon: {
-    fontSize: 64,
-    color: 'rgba(255,255,255,0.6)',
-    marginBottom: 16,
+    fontSize: fontSizes[64],
+    color: alpha(colors.white, 0.6),
+    marginBottom: spacing[16],
   },
   audioPlaceholderLabel: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.4)',
-    fontFamily: 'LXGWWenKaiLite',
+    fontSize: fontSizes[16],
+    color: alpha(colors.white, 0.4),
+    fontFamily: fontFamilies.body,
   },
 });

@@ -15,6 +15,7 @@ import { SharePreviewScreen } from './src/screens/SharePreviewScreen';
 import { useIdleDatabaseMaintenance } from './src/hooks/useIdleDatabaseMaintenance';
 import { useStartupDatabase } from './src/hooks/useStartupDatabase';
 import { AppStartupProvider, AppStartupState } from './src/contexts/AppStartupContext';
+import { colors, fontSizes, spacing, radius } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -169,37 +170,37 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8f6f3',
-    padding: 40,
+    backgroundColor: colors.background,
+    padding: spacing[40],
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8f6f3',
-    padding: 40,
+    backgroundColor: colors.background,
+    padding: spacing[40],
   },
   errorTitle: {
-    fontSize: 20,
+    fontSize: fontSizes[20],
     fontWeight: '600',
-    color: '#3d2c1e',
-    marginBottom: 12,
+    color: colors.text,
+    marginBottom: spacing[12],
   },
   errorText: {
-    fontSize: 14,
-    color: '#827066',
+    fontSize: fontSizes[14],
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   retryButton: {
-    marginTop: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 999,
-    backgroundColor: '#c47030',
+    marginTop: spacing[20],
+    paddingHorizontal: spacing[20],
+    paddingVertical: spacing[12],
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
   },
   retryText: {
-    color: '#fff',
-    fontSize: 15,
+    color: colors.white,
+    fontSize: fontSizes[15],
     fontWeight: '600',
   },
 });

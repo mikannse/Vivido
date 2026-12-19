@@ -21,5 +21,55 @@ Exemptions per E06.1 story/plan: 0, width/height/min/max/flex, opacity, zIndex, 
 data-driven `tag.color`, DB defaults, `src/theme`. Computed dimensions/layout formulas are also not counted.
 The audit strips JS/TS comments before matching and reports the original source line for each match.
 
-After-audit (same script) goes in the E06.1 plan Implementation Notes; the script can also be run as
-`node …/token-audit.mjs --details` for the current occurrence list.
+## Pre-sweep drift (recorded 2026-12-19, immediately before the E06.1 sweep)
+
+Re-running the same script directly before the sweep gives the counts below. `fontFamily` is **41 → 35**;
+all other categories match the original baseline exactly.
+
+| Category | Original baseline | Pre-sweep count |
+| --- | --- | --- |
+| hardcoded color (hex/rgba) | 229 | 229 |
+| hardcoded fontFamily | 41 | **35** |
+| hardcoded fontSize | 155 | 155 |
+| hardcoded lineHeight | 22 | 22 |
+| hardcoded margin/padding/gap | 325 | 325 |
+| hardcoded borderRadius | 84 | 84 |
+| hardcoded shadow/elevation | 42 | 42 |
+| **Files with violations** | **27 / 27** | **27 / 27** |
+
+Pre-sweep totals: `{"color":229,"fontFamily":35,"fontSize":155,"lineHeight":22,"spacing":325,"radius":84,"shadow":42}`.
+
+Why the drift: E04's card-font work had already moved `TimelineCard.tsx`'s six `fontFamily` literals to
+`typography.*` before E06.1 started; no other literal changed. The token vocabulary was built from this
+35-count tree (all font families are covered by `fontFamilies`). Use the **pre-sweep** column as the
+"before" for the E06.1 before→after comparison.
+
+## After sweep — final (E06.1, 2026-12-19)
+
+Command: same `node _bmad-output/initiative-vivido-ux-performance/evidence/token-audit.mjs` after all 27 UI files were swept.
+
+Totals: `{"color":0,"fontFamily":0,"fontSize":0,"lineHeight":0,"spacing":0,"radius":0,"shadow":0}` — **Files with violations: 0 / 27**.
+
+| Category | Original baseline | Pre-sweep | After sweep |
+| --- | --- | --- | --- |
+| hardcoded color (hex/rgba) | 229 | 229 | **0** |
+| hardcoded fontFamily | 41 | 35 | **0** |
+| hardcoded fontSize | 155 | 155 | **0** |
+| hardcoded lineHeight | 22 | 22 | **0** |
+| hardcoded margin/padding/gap | 325 | 325 | **0** |
+| hardcoded borderRadius | 84 | 84 | **0** |
+| hardcoded shadow/elevation | 42 | 42 | **0** |
+| **Files with violations** | **27 / 27** | **27 / 27** | **0 / 27** |
+
+The same rules are asserted by `tests/theme-tokens.test.ts` (it scans all 27 UI files, `src/theme` excluded):
+`npx jest tests/theme-tokens.test.ts --runInBand` → 8/8 tests.
+
+Sweep order: 22 files in phase 2 reached zero first; the 5 E05.2/E04-touched files
+(`EditorScreen`, `DetailScreen`, `VideoPoster`, `TimelineCard`, `CarouselCard`) were swept in phase 3 after the
+tree settled. The interim state between phases was
+`{"color":51,"fontFamily":19,"fontSize":52,"lineHeight":12,"spacing":112,"radius":18,"shadow":15}` / 5-of-27 files.
+E05.2/E04's new style values all fit the existing token vocabulary — no token additions were needed (Editor's
+`CONTENT_INPUT_VERTICAL_PADDING` / `CONTENT_LINE_HEIGHT` constants were pointed at `spacing[8]` / `lineHeights[30]`).
+
+The script can also be run as `node …/token-audit.mjs --details` for the (now empty) current occurrence list.
+The final before→after summary and commands live in the E06.1 plan Implementation Notes.

@@ -8,7 +8,7 @@ import {
 } from 'expo-audio';
 import type { RecorderState } from 'expo-audio';
 import { getInfoAsync, deleteAsync } from 'expo-file-system/legacy';
-import { colors, typography, alpha } from '../theme';
+import { colors, typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
 
 // 绕过 useAudioRecorder（它在渲染阶段通过 useReleasingSharedObject
 // 创建原生对象，在 Android 上可能导致 "shared object already released" 崩溃）。
@@ -316,29 +316,29 @@ const styles = StyleSheet.create({
   sheet: {
     width: 300,
     backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 28,
+    borderRadius: radius[20],
+    padding: spacing[28],
     alignItems: 'center',
   },
   title: {
     ...typography.title,
-    fontSize: 18,
+    fontSize: fontSizes[18],
     color: colors.text,
-    marginBottom: 16,
+    marginBottom: spacing[16],
   },
   pulse: {
     width: 88,
     height: 88,
-    borderRadius: 44,
+    borderRadius: radius[44],
     backgroundColor: alpha(colors.primary, 0.08),
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: spacing[16],
   },
   dot: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radius[16],
     backgroundColor: colors.textTertiary,
   },
   dotActive: {
@@ -346,38 +346,38 @@ const styles = StyleSheet.create({
   },
   timer: {
     ...typography.appName,
-    fontSize: 32,
+    fontSize: fontSizes[32],
     color: colors.text,
-    marginBottom: 8,
+    marginBottom: spacing[8],
   },
   hint: {
     ...typography.body,
-    fontSize: 13,
+    fontSize: fontSizes[13],
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 20,
+    marginBottom: spacing[24],
+    lineHeight: lineHeights[20],
   },
   actions: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[12],
   },
   secondaryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 999,
+    paddingHorizontal: spacing[24],
+    paddingVertical: spacing[12],
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
   },
   secondaryButtonText: {
     ...typography.body,
-    fontSize: 15,
+    fontSize: fontSizes[15],
     color: colors.textSecondary,
   },
   primaryButton: {
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    borderRadius: 999,
+    paddingHorizontal: spacing[28],
+    paddingVertical: spacing[12],
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     minWidth: 88,
     alignItems: 'center',
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     ...typography.body,
-    fontSize: 15,
+    fontSize: fontSizes[15],
     color: colors.surface,
     fontWeight: '600',
   },

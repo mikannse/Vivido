@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { colors, fontSizes, spacing, radius } from '../theme';
 
 interface EmptyDiscoveryProps {
   type: 'search' | 'filter' | 'general';
@@ -39,31 +40,31 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 40,
-    paddingVertical: 60,
+    paddingHorizontal: spacing[40],
+    paddingVertical: spacing[60],
   },
   illustration: {
     width: 80,
     height: 80,
-    borderRadius: 40,
-    backgroundColor: '#f0ebe5',
+    borderRadius: radius[40],
+    backgroundColor: colors.surfaceMuted,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: spacing[20],
   },
   emoji: {
-    fontSize: 36,
+    fontSize: fontSizes[36],
   },
   title: {
-    fontSize: 18,
+    fontSize: fontSizes[18],
     fontWeight: '600',
-    color: '#3d2c1e',
+    color: colors.text,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing[8],
   },
   subtitle: {
-    fontSize: 14,
-    color: '#827066',
+    fontSize: fontSizes[14],
+    color: colors.textSecondary,
     textAlign: 'center',
   },
 });

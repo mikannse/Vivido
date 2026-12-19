@@ -82,6 +82,20 @@ const installDefaultGenerate = (): void => {
   };
 };
 
+const deferred = <T,>(): {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason?: unknown) => void;
+} => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
 // ---------- 模块 mock ----------
 
 jest.mock('@react-navigation/native', () => ({
@@ -168,6 +182,11 @@ jest.mock('expo-file-system/legacy', () => ({
   }),
   deleteAsync: jest.fn(async (uri: string) => {
     mockFiles.delete(uri);
+  }),
+  moveAsync: jest.fn(async ({ from, to }: { from: string; to: string }) => {
+    if (!mockFiles.has(from)) throw new Error(`missing source: ${from}`);
+    mockFiles.set(to, mockFiles.get(from)!);
+    mockFiles.delete(from);
   }),
   makeDirectoryAsync: jest.fn(async () => {}),
   documentDirectory: 'file:///documents/',
@@ -266,6 +285,18 @@ const press = async (testID: string): Promise<void> => {
   await act(async () => {
     void node.props.onPress();
     await flushTicks(20);
+  });
+};
+
+const changeText = async (testID: string, value: string): Promise<void> => {
+  const matches = root().findAll(
+    (node) => node.props?.testID === testID && typeof node.props?.onChangeText === 'function',
+  );
+  const node = matches.find((item) => typeof item.type !== 'string') ?? matches[0];
+  if (!node) throw new Error(`No text input with testID "${testID}"`);
+  await act(async () => {
+    node.props.onChangeText(value);
+    await flushTicks(12);
   });
 };
 
@@ -841,5 +872,179 @@ describe('E05-REQ-10 删除/保存路径清理海报', () => {
     expect(mockFiles.has(posterUri)).toBe(true);
     expect(mockFiles.has(originalVideo.thumbnail!)).toBe(true);
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('E05.2 快速评审补丁：多视频 / 超时 / 移除在途（#3/#9/#10）', () => {
+  it('一次选两个视频：两个任务各自生成海报并都随日记保存（generate ×2、thumbnail ×2）', async () => {
+    addPickerFile('file:///picker/clip-a.mp4');
+    addPickerFile('file:///picker/clip-b.mp4');
+    await renderEditor();
+
+    await pickVideos([
+      { uri: 'file:///picker/clip-a.mp4', fileName: 'clip-a.mp4' },
+      { uri: 'file:///picker/clip-b.mp4', fileName: 'clip-b.mp4' },
+    ]);
+
+    const media = mockMediaPickerState.latestMedia;
+    expect(media).toHaveLength(2);
+    expect(media.every((item) => item.type === 'video')).toBe(true);
+    const posterA = getVideoPosterUri(media[0].id);
+    const posterB = getVideoPosterUri(media[1].id);
+    expect(media[0].thumbnail).toBe(posterA);
+    expect(media[1].thumbnail).toBe(posterB);
+    expect(posterA).not.toBe(posterB);
+    expect(mockFiles.has(posterA)).toBe(true);
+    expect(mockFiles.has(posterB)).toBe(true);
+    expect(totalGenerateCalls()).toBe(2);
+    expect(mockedCaptureRef).toHaveBeenCalledTimes(2);
+    expect(hasTestId('video-poster-host')).toBe(false);
+
+    await press('editor-save-button');
+    await settle(8);
+
+    expect(mockedCreateDiary).toHaveBeenCalledTimes(1);
+    const entry = mockedCreateDiary.mock.calls[0][0];
+    expect(entry.media).toHaveLength(2);
+    expect(entry.media.map((item) => item.thumbnail)).toEqual([posterA, posterB]);
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('移除仍在生成中的新视频：取消该生成、不留海报；保存不等待已移除的任务，可正常离页', async () => {
+    addPickerFile();
+    const pendingGenerate = deferred<unknown[]>();
+    mockGenerateImpl = jest.fn(() => pendingGenerate.promise);
+    await renderEditor();
+    await changeText('editor-content-input', '有内容就仍可保存');
+    await pickVideos();
+
+    const media = mockMediaPickerState.latestMedia;
+    const videoId = media[0].id;
+    const posterUri = getVideoPosterUri(videoId);
+    expect(totalGenerateCalls()).toBe(1);
+
+    // 生成还没结束就移除该视频：job 被移除、等待被 resolve、生成宿卸载取消任务。
+    await press(`mock-remove-${videoId}`);
+    await settle(6);
+    expect(mockMediaPickerState.latestMedia).toEqual([]);
+    expect(hasTestId('video-poster-host')).toBe(false);
+
+    // 保存：如果等待表还挂着已移除的任务，这里会卡住；应当立刻落库并离页。
+    await press('editor-save-button');
+    await settle(8);
+    expect(mockedCreateDiary).toHaveBeenCalledTimes(1);
+    expect(mockedCreateDiary.mock.calls[0][0].media).toEqual([]);
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+
+    // 之后才 resolve 的生成结果被取消标记拦下：不落盘、不留孤儿（不写 DB）。
+    const shared = makeSharedRef();
+    mockSharedRefs.push(shared);
+    await act(async () => {
+      pendingGenerate.resolve([shared]);
+      await flushTicks(20);
+    });
+    await settle(8);
+
+    expect(mockFiles.has(posterUri)).toBe(false);
+    expect(mockedUpdateMediaThumbnail).not.toHaveBeenCalled();
+    expect(shared.release).toHaveBeenCalled();
+  });
+
+  it('保存遇到卡住的海报生成：10s 整体超时后继续保存（media 无 thumbnail），不卡在「保存中...」', async () => {
+    addPickerFile();
+    mockGenerateImpl = jest.fn(() => new Promise<unknown[]>(() => {}));
+    await renderEditor();
+    await pickVideos();
+    expect(totalGenerateCalls()).toBe(1);
+
+    await press('editor-save-button');
+    await settle(4);
+    expect(mockedCreateDiary).not.toHaveBeenCalled();
+
+    await advance(10000);
+    await settle(10);
+
+    expect(mockedCreateDiary).toHaveBeenCalledTimes(1);
+    const entry = mockedCreateDiary.mock.calls[0][0];
+    expect(entry.media).toHaveLength(1);
+    expect(entry.media[0].thumbnail).toBeUndefined();
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(hasTestId('video-poster-host')).toBe(false);
+    expect(consoleWarnSpy).toHaveBeenCalledWith('Video poster task timed out:', expect.any(String));
+  });
+
+  it('放弃遇到卡住的海报生成：超时后仍删草稿并离页（不 stranded in leaving state）', async () => {
+    addPickerFile();
+    mockGenerateImpl = jest.fn(() => new Promise<unknown[]>(() => {}));
+    await renderEditor();
+    await pickVideos();
+    const videoId = mockMediaPickerState.latestMedia[0].id;
+
+    await requestLeave();
+    expect(hasTestId('unsaved-discard')).toBe(true);
+    await press('unsaved-discard');
+    await settle(4);
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+    await advance(10000);
+    await settle(10);
+
+    expect(mockedDeleteDraft).toHaveBeenCalledWith('new');
+    expect(mockDbState.draft).toBeNull();
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
+    expect(hasTestId('video-poster-host')).toBe(false);
+    expect(mockFiles.has(getVideoPosterUri(videoId))).toBe(false);
+    expect(mockedUpdateMediaThumbnail).not.toHaveBeenCalled();
+  });
+
+  it('存草稿退出遇到卡住的海报生成：超时后仍写入草稿并离页（草稿无 thumbnail）', async () => {
+    addPickerFile();
+    mockGenerateImpl = jest.fn(() => new Promise<unknown[]>(() => {}));
+    await renderEditor();
+    await pickVideos();
+
+    await requestLeave();
+    expect(hasTestId('unsaved-save-draft-exit')).toBe(true);
+    await press('unsaved-save-draft-exit');
+    await settle(4);
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+    await advance(10000);
+    await settle(10);
+
+    expect(mockDbState.draft).not.toBeNull();
+    expect(mockDbState.draft?.media).toHaveLength(1);
+    expect(mockDbState.draft?.media[0].thumbnail).toBeUndefined();
+    expect(mockedDeleteDraft).not.toHaveBeenCalled();
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
+    expect(hasTestId('video-poster-host')).toBe(false);
+  });
+
+  it('移除在途 + 超时之后：即使生成在超时前最后落盘，取消清理也不留下已移除视频的海报', async () => {
+    addPickerFile();
+    const pendingCapture = deferred<string>();
+    await renderEditor();
+    // 让首次截图挂起：此时生成已完成、文件未写。
+    mockedCaptureRef.mockImplementationOnce(() => pendingCapture.promise);
+    await pickVideos();
+    const videoId = mockMediaPickerState.latestMedia[0].id;
+    const posterUri = getVideoPosterUri(videoId);
+    expect(mockedCaptureRef).toHaveBeenCalledTimes(1);
+
+    await press(`mock-remove-${videoId}`);
+    await settle(6);
+
+    const lateTemp = 'file:///tmp/removed-video-late-capture.jpg';
+    mockFiles.set(lateTemp, 'jpeg');
+    await act(async () => {
+      pendingCapture.resolve(lateTemp);
+      await flushTicks(24);
+    });
+    await settle(8);
+
+    expect(mockFiles.has(lateTemp)).toBe(false);
+    expect(mockFiles.has(posterUri)).toBe(false);
+    expect(mockedUpdateMediaThumbnail).not.toHaveBeenCalled();
+    expect(hasTestId('video-poster-host')).toBe(false);
   });
 });

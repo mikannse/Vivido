@@ -5,6 +5,7 @@ import { MediaItem } from '../types';
 import { FullScreenGallery } from './FullScreenGallery';
 import { getOrderedMedia } from '../utils/media';
 import { VideoPoster } from './VideoPoster';
+import { colors, fontSizes, spacing, radius, shadows, alpha } from '../theme';
 
 interface MediaViewerProps {
   media: MediaItem[];
@@ -14,9 +15,6 @@ interface MediaViewerProps {
 const { width } = Dimensions.get('window');
 const IMAGE_GAP = 8;
 const IMAGE_SIZE = (width - 32 - IMAGE_GAP * 2) / 3;
-
-// Gold brand color
-const BRAND_GOLD = '#c47030';
 
 export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => {
   const [galleryVisible, setGalleryVisible] = useState(false);
@@ -126,21 +124,17 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => 
 
 const styles = StyleSheet.create({
   mediaWrapper: {
-    marginTop: 12,
+    marginTop: spacing[12],
   },
   singleImageWrapper: {
-    borderRadius: 12,
+    borderRadius: radius[12],
     overflow: 'hidden',
-    shadowColor: BRAND_GOLD,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+    ...shadows.media,
   },
   singleImage: {
     width: width - 32,
     height: (width - 32) * 0.65,
-    borderRadius: 12,
+    borderRadius: radius[12],
   },
   twoImagesRow: {
     flexDirection: 'row',
@@ -148,18 +142,14 @@ const styles = StyleSheet.create({
   },
   twoImageWrapper: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: radius[12],
     overflow: 'hidden',
-    shadowColor: BRAND_GOLD,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    ...shadows.mediaSubtle,
   },
   twoImage: {
     width: '100%',
     height: (width - 32 - IMAGE_GAP) / 2,
-    borderRadius: 12,
+    borderRadius: radius[12],
   },
   gridContainer: {
     flexDirection: 'row',
@@ -169,24 +159,16 @@ const styles = StyleSheet.create({
   gridImageSmall: {
     width: IMAGE_SIZE,
     height: IMAGE_SIZE,
-    borderRadius: 8,
+    borderRadius: radius[8],
     overflow: 'hidden',
-    shadowColor: BRAND_GOLD,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 1,
+    ...shadows.mediaTileSmall,
   },
   gridImageLarge: {
     width: IMAGE_SIZE * 2 + IMAGE_GAP,
     height: IMAGE_SIZE * 2 + IMAGE_GAP,
-    borderRadius: 8,
+    borderRadius: radius[8],
     overflow: 'hidden',
-    shadowColor: BRAND_GOLD,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 2,
+    ...shadows.mediaTile,
   },
   gridImage: {
     width: '100%',
@@ -198,30 +180,26 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: alpha(colors.black, 0.55),
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: radius[8],
   },
   moreText: {
-    color: '#fff',
-    fontSize: 22,
+    color: colors.white,
+    fontSize: fontSizes[22],
     fontWeight: '600',
   },
   videoWrapper: {
-    marginTop: 8,
-    borderRadius: 12,
+    marginTop: spacing[8],
+    borderRadius: radius[12],
     overflow: 'hidden',
-    shadowColor: BRAND_GOLD,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+    ...shadows.media,
   },
   videoThumbnail: {
     width: width - 32,
     height: (width - 32) * 0.56,
-    borderRadius: 12,
-    backgroundColor: '#1a1a1a',
+    borderRadius: radius[12],
+    backgroundColor: colors.mediaSurface,
   },
 });

@@ -14,6 +14,7 @@ import { useVideoPlayer } from 'expo-video';
 import { captureRef } from 'react-native-view-shot';
 import { updateMediaThumbnail } from '../src/services/database';
 import { VideoPoster } from '../src/components/VideoPoster';
+import * as storage from '../src/services/storage';
 import { getVideoPosterUri } from '../src/services/storage';
 import { isVideoPosterInFlight } from '../src/services/videoPoster';
 
@@ -29,6 +30,11 @@ jest.mock('expo-file-system/legacy', () => ({
   }),
   deleteAsync: jest.fn(async (uri: string) => {
     mockFiles.delete(uri);
+  }),
+  moveAsync: jest.fn(async ({ from, to }: { from: string; to: string }) => {
+    if (!mockFiles.has(from)) throw new Error(`missing source: ${from}`);
+    mockFiles.set(to, mockFiles.get(from)!);
+    mockFiles.delete(from);
   }),
   makeDirectoryAsync: jest.fn(async () => {}),
   documentDirectory: 'file:///documents/',
@@ -52,7 +58,7 @@ jest.mock('expo-image', () => {
         (onDisplay as () => void)();
       }
     }, [source, onDisplay, isSharedRef]);
-    return actualReact.createElement(View, { ...rest, source } as never);
+    return actualReact.createElement(View, { ...rest, source, onDisplay } as never);
   }
   return { Image: MockImage };
 });
@@ -222,8 +228,9 @@ const totalGenerateCalls = (): number =>
   mockPlayers.reduce((sum, player) => sum + player.generateThumbnailsAsync.mock.calls.length, 0);
 
 describe('视频封面：复用已存海报（E05-REQ-08）', () => {
-  it('有 stored thumbnail：不创建 player、不 generate、不截图，直接显示该 URI', async () => {
-    const stored = 'file:///documents/media/video-poster-media-v1.jpg';
+  it('有 stored thumbnail（文件存在）：不创建 player、不 generate、不截图，直接显示该 URI', async () => {
+    const stored = getVideoPosterUri('media-v1');
+    mockFiles.set(stored, 'stored-jpeg');
     const renderer = await mount(<VideoPoster {...posterProps({ thumbnailUri: stored })} />);
 
     expect(mockedUseVideoPlayer).not.toHaveBeenCalled();
@@ -279,7 +286,7 @@ describe('视频封面：复用已存海报（E05-REQ-08）', () => {
     expect(mockedUseVideoPlayer).not.toHaveBeenCalled();
     expect(totalGenerateCalls()).toBe(0);
     expect(mockedCaptureRef).not.toHaveBeenCalled();
-    // 复用文件的同时把缺失的 thumbnail 补写回 DB（已存在则 changes=0 不 bump）。
+    // 复用文件的同时把缺失的 thumbnail 补写回 DB。
     expect(mockedUpdateMediaThumbnail).toHaveBeenCalledTimes(1);
     expect(mockedUpdateMediaThumbnail).toHaveBeenCalledWith('media-v1', posterUri);
     expect(onPersisted).toHaveBeenCalledWith(posterUri);
@@ -516,16 +523,26 @@ describe('视频封面：失败回退（E05-REQ-09）', () => {
 });
 
 describe('视频封面：卸载/取消与旧路径', () => {
-  it('生成中卸载：onDisplay 闸门被释放、共享任务 settle 为 null（跟随者不挂死），注册表清空后可重试', async () => {
+  it('发起方在生成中卸载：仍挂载的跟随者自动恢复（自己重试一次），最终显示持久化海报而不是永久 fallback', async () => {
     mockImageState.autoDisplay = false; // 手动控制 onDisplay，模拟「图片尚未显示」
+    const onPersistedA = jest.fn();
     const onSettledA = jest.fn();
+    const onPersistedB = jest.fn();
     const onSettledB = jest.fn();
 
     let rootA!: ReactTestRenderer;
     let rootB!: ReactTestRenderer;
     await act(async () => {
-      rootA = create(<VideoPoster {...posterProps({ onPosterSettled: onSettledA })} />);
-      rootB = create(<VideoPoster {...posterProps({ onPosterSettled: onSettledB })} />);
+      rootA = create(
+        <VideoPoster
+          {...posterProps({ onPosterPersisted: onPersistedA, onPosterSettled: onSettledA })}
+        />,
+      );
+      rootB = create(
+        <VideoPoster
+          {...posterProps({ onPosterPersisted: onPersistedB, onPosterSettled: onSettledB })}
+        />,
+      );
       await flushTicks(12);
     });
     renderers.push(rootA, rootB);
@@ -535,32 +552,102 @@ describe('视频封面：卸载/取消与旧路径', () => {
     expect(isVideoPosterInFlight('media-v1')).toBe(true);
     expect(byTestId(rootA, 'video-poster-generated-image').length).toBeGreaterThan(0);
 
-    // A（首个执行任务的视图）在 onDisplay 之前卸载：不能拖死等待同一任务的 B。
+    // A（首个执行任务的发起方）在 onDisplay 之前卸载：它的尝试被取消。
     const index = renderers.indexOf(rootA);
     if (index >= 0) renderers.splice(index, 1);
     await act(async () => {
       rootA.unmount();
       await flushTicks(12);
     });
-    await settle(6);
+    await settle(8);
 
+    // 跟随者 B 仍挂载 → 自动恢复：确定性文件不存在 → 以自己为新发起方重试一次
+    // （第二次 generate），不会永久停在 fallback。
     expect(onSettledA).not.toHaveBeenCalled();
-    expect(onSettledB).toHaveBeenCalledWith(null);
-    expect(isVideoPosterInFlight('media-v1')).toBe(false);
+    expect(onSettledB).not.toHaveBeenCalled();
+    expect(totalGenerateCalls()).toBe(2);
+    expect(isVideoPosterInFlight('media-v1')).toBe(true);
     expect(mockSharedRefs[0].release).toHaveBeenCalled();
     expect(mockFiles.has(getVideoPosterUri('media-v1'))).toBe(false);
-    expect(byTestId(rootB, 'video-poster-fallback').length).toBeGreaterThan(0);
+    const generatedInB = byTestId(rootB, 'video-poster-generated-image')[0];
+    expect(generatedInB).toBeDefined();
+    expect(typeof generatedInB.props.onDisplay).toBe('function');
 
-    // B 也卸载后重新挂载：重新生成成功（失败/取消可重试）。
-    await unmount(rootB);
-    mockImageState.autoDisplay = true;
-    installDefaultGenerate();
-    const retry = await mount(<VideoPoster {...posterProps()} />);
+    // 手动触发 B 的生成图 onDisplay → 截屏 → 落盘 → DB → 成功。
+    await act(async () => {
+      (generatedInB.props.onDisplay as () => void)();
+      await flushTicks(20);
+    });
+    await settle(10);
+
+    const posterUri = getVideoPosterUri('media-v1');
     expect(totalGenerateCalls()).toBe(2);
     expect(mockedCaptureRef).toHaveBeenCalledTimes(1);
-    expect(byTestId(retry, 'video-poster-image')[0].props.source).toEqual({
-      uri: getVideoPosterUri('media-v1'),
+    expect(mockedUpdateMediaThumbnail).toHaveBeenCalledWith('media-v1', posterUri);
+    expect(onPersistedB).toHaveBeenCalledWith(posterUri);
+    expect(onSettledB).toHaveBeenCalledWith(posterUri);
+    expect(mockFiles.has(posterUri)).toBe(true);
+    expect(byTestId(rootB, 'video-poster-image')[0].props.source).toEqual({ uri: posterUri });
+    expect(byTestId(rootB, 'video-poster-fallback')).toHaveLength(0);
+    expect(isVideoPosterInFlight('media-v1')).toBe(false);
+
+    // B 卸载后重新挂载：复用已存文件，0 次新生成。
+    await unmount(rootB);
+    const retry = await mount(<VideoPoster {...posterProps()} />);
+    expect(totalGenerateCalls()).toBe(2);
+    expect(byTestId(retry, 'video-poster-image')[0].props.source).toEqual({ uri: posterUri });
+  });
+
+  it('发起方在 DB 提交后卸载：跟随者仍拿到同一 URI 并显示，不重试、不删 DB 已引用的海报', async () => {
+    const dbPending = deferred<boolean>();
+    mockedUpdateMediaThumbnail.mockImplementationOnce(() => dbPending.promise);
+    const onPersistedA = jest.fn();
+    const onSettledA = jest.fn();
+    const onPersistedB = jest.fn();
+    const onSettledB = jest.fn();
+
+    let rootA!: ReactTestRenderer;
+    let rootB!: ReactTestRenderer;
+    await act(async () => {
+      rootA = create(
+        <VideoPoster
+          {...posterProps({ onPosterPersisted: onPersistedA, onPosterSettled: onSettledA })}
+        />,
+      );
+      rootB = create(
+        <VideoPoster
+          {...posterProps({ onPosterPersisted: onPersistedB, onPosterSettled: onSettledB })}
+        />,
+      );
+      await flushTicks(12);
     });
+    renderers.push(rootA, rootB);
+    await settle(8);
+
+    const posterUri = getVideoPosterUri('media-v1');
+    expect(totalGenerateCalls()).toBe(1);
+    expect(mockFiles.has(posterUri)).toBe(true);
+    expect(mockedUpdateMediaThumbnail).toHaveBeenCalledWith('media-v1', posterUri);
+
+    // DB 写入在途：发起方 A 卸载 → 取消；DB 稍后确认写入成功。
+    await act(async () => {
+      rootA.unmount();
+      await flushTicks(8);
+    });
+    await act(async () => {
+      dbPending.resolve(true);
+      await flushTicks(24);
+    });
+    await settle(10);
+
+    expect(onSettledA).not.toHaveBeenCalled();
+    expect(onPersistedB).toHaveBeenCalledWith(posterUri);
+    expect(onSettledB).toHaveBeenCalledWith(posterUri);
+    expect(totalGenerateCalls()).toBe(1);
+    expect(mockFiles.has(posterUri)).toBe(true);
+    expect(byTestId(rootB, 'video-poster-image')[0].props.source).toEqual({ uri: posterUri });
+    expect(byTestId(rootB, 'video-poster-fallback')).toHaveLength(0);
+    expect(isVideoPosterInFlight('media-v1')).toBe(false);
   });
 
   it('无 mediaId 的旧调用方：保持仅内存缩略图（生成并显示 SharedRef，不截图不落盘）', async () => {
@@ -594,5 +681,307 @@ describe('视频封面：卸载/取消与旧路径', () => {
     expect(totalGenerateCalls()).toBe(0);
     expect(mockedCaptureRef).not.toHaveBeenCalled();
     expect(byTestId(renderer, 'video-poster-fallback').length).toBeGreaterThan(0);
+  });
+});
+
+describe('视频封面：stored thumbnail 有效性（快速评审 #5）', () => {
+  it('stored thumbnail 文件缺失：当作没有海报 → 重新生成并显示（不渲染空白 Image）', async () => {
+    const posterUri = getVideoPosterUri('media-v1');
+    // 故意不把 posterUri 放进 mockFiles（文件丢失 / 被手工清理）。
+    const onPersisted = jest.fn();
+    const onSettled = jest.fn();
+
+    const renderer = await mount(
+      <VideoPoster
+        {...posterProps({
+          thumbnailUri: posterUri,
+          onPosterPersisted: onPersisted,
+          onPosterSettled: onSettled,
+        })}
+      />,
+    );
+
+    expect(totalGenerateCalls()).toBe(1);
+    expect(mockedCaptureRef).toHaveBeenCalledTimes(1);
+    expect(mockFiles.has(posterUri)).toBe(true);
+    expect(onPersisted).toHaveBeenCalledWith(posterUri);
+    expect(onSettled).toHaveBeenCalledWith(posterUri);
+
+    const images = byTestId(renderer, 'video-poster-image');
+    expect(images.length).toBeGreaterThan(0);
+    expect(images[0].props.source).toEqual({ uri: posterUri });
+    expect(byTestId(renderer, 'video-poster-fallback')).toHaveLength(0);
+  });
+
+  it('stored thumbnail 文件缺失且未开启生成：回退「视频 / 点击播放」fallback', async () => {
+    const missing = getVideoPosterUri('media-v1');
+    const renderer = await mount(
+      <VideoPoster
+        mediaId="media-v1"
+        videoUri="file:///picker/clip.mp4"
+        thumbnailUri={missing}
+        enableGeneratedThumbnail={false}
+      />,
+    );
+
+    expect(totalGenerateCalls()).toBe(0);
+    expect(mockedUseVideoPlayer).not.toHaveBeenCalled();
+    expect(byTestId(renderer, 'video-poster-image')).toHaveLength(0);
+    expect(byTestId(renderer, 'video-poster-fallback').length).toBeGreaterThan(0);
+    expect(JSON.stringify(renderer.toJSON())).toContain('点击播放');
+  });
+
+  it('stored Image onError（文件存在但无法解码/损坏）：标记无效 → 重新生成并显示', async () => {
+    const corrupt = 'file:///documents/media/corrupt-thumb.jpg';
+    mockFiles.set(corrupt, 'not-a-real-jpeg');
+    const onPersisted = jest.fn();
+
+    const renderer = await mount(
+      <VideoPoster {...posterProps({ thumbnailUri: corrupt, onPosterPersisted: onPersisted })} />,
+    );
+    expect(totalGenerateCalls()).toBe(0);
+    const storedImage = byTestId(renderer, 'video-poster-image')[0];
+    expect(storedImage.props.source).toEqual({ uri: corrupt });
+
+    await act(async () => {
+      (storedImage.props.onError as () => void)();
+      await flushTicks(16);
+    });
+    await settle(10);
+
+    const posterUri = getVideoPosterUri('media-v1');
+    expect(totalGenerateCalls()).toBe(1);
+    expect(mockFiles.has(posterUri)).toBe(true);
+    expect(onPersisted).toHaveBeenCalledWith(posterUri);
+    const images = byTestId(renderer, 'video-poster-image');
+    expect(images.length).toBeGreaterThan(0);
+    expect(images[0].props.source).toEqual({ uri: posterUri });
+    expect(byTestId(renderer, 'video-poster-fallback')).toHaveLength(0);
+  });
+});
+
+describe('视频封面：取消发生在各阶段之后（快速评审 #1/#4）', () => {
+  it('DB 提交后卸载：不删 DB 已引用的海报；下一次挂载直接复用（不 blank、不重新生成）', async () => {
+    const dbPending = deferred<boolean>();
+    mockedUpdateMediaThumbnail.mockImplementationOnce(() => dbPending.promise);
+    const onSettled = jest.fn();
+
+    const renderer = await mount(<VideoPoster {...posterProps({ onPosterSettled: onSettled })} />);
+    const posterUri = getVideoPosterUri('media-v1');
+
+    expect(totalGenerateCalls()).toBe(1);
+    expect(mockFiles.has(posterUri)).toBe(true);
+    expect(mockedUpdateMediaThumbnail).toHaveBeenCalledWith('media-v1', posterUri);
+    expect(onSettled).not.toHaveBeenCalled();
+
+    // DB 写入在途时卸载（取消）。
+    await unmount(renderer);
+    await act(async () => {
+      dbPending.resolve(true);
+      await flushTicks(24);
+    });
+    await settle(6);
+
+    // DB 行已指向该海报 → 必须保留文件（否则 DB 引用一个不存在的 thumbnail）。
+    expect(mockFiles.has(posterUri)).toBe(true);
+    expect(onSettled).not.toHaveBeenCalled();
+
+    // 下一次挂载（旧对象仍缺 thumbnail）：确定性文件命中 → 直接显示，0 次新生成。
+    const second = await mount(<VideoPoster {...posterProps()} />);
+    expect(totalGenerateCalls()).toBe(1);
+    expect(byTestId(second, 'video-poster-image')[0].props.source).toEqual({ uri: posterUri });
+    expect(byTestId(second, 'video-poster-fallback')).toHaveLength(0);
+  });
+
+  it('生成期间日记被删（DB 返回行不存在）：删掉刚写入的海报，回退 fallback（无孤儿文件）', async () => {
+    mockedUpdateMediaThumbnail.mockResolvedValue(false);
+    const onPersisted = jest.fn();
+    const onSettled = jest.fn();
+    const renderer = await mount(
+      <VideoPoster
+        {...posterProps({ onPosterPersisted: onPersisted, onPosterSettled: onSettled })}
+      />,
+    );
+    const posterUri = getVideoPosterUri('media-v1');
+
+    expect(totalGenerateCalls()).toBe(1);
+    expect(mockedUpdateMediaThumbnail).toHaveBeenCalledWith('media-v1', posterUri);
+    expect(mockFiles.has(posterUri)).toBe(false);
+    expect(onPersisted).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledWith(null);
+    expect(byTestId(renderer, 'video-poster-fallback').length).toBeGreaterThan(0);
+    expect(byTestId(renderer, 'video-poster-image')).toHaveLength(0);
+    expect(isVideoPosterInFlight('media-v1')).toBe(false);
+  });
+
+  it('取消时 DB 返回行不存在（媒体已删）：刚写入的海报被删掉，不留孤儿', async () => {
+    const dbPending = deferred<boolean>();
+    mockedUpdateMediaThumbnail.mockImplementationOnce(() => dbPending.promise);
+    const renderer = await mount(<VideoPoster {...posterProps()} />);
+    const posterUri = getVideoPosterUri('media-v1');
+
+    expect(mockFiles.has(posterUri)).toBe(true);
+    await unmount(renderer);
+    await act(async () => {
+      dbPending.resolve(false);
+      await flushTicks(24);
+    });
+    await settle(6);
+
+    expect(mockFiles.has(posterUri)).toBe(false);
+  });
+
+  it('截屏在途卸载：临时截图被清理，不写最终文件 / 不写 DB / 不回调', async () => {
+    const capture = deferred<string>();
+    mockedCaptureRef.mockImplementationOnce(() => capture.promise);
+    const onPersisted = jest.fn();
+    const onSettled = jest.fn();
+    const renderer = await mount(
+      <VideoPoster
+        {...posterProps({ onPosterPersisted: onPersisted, onPosterSettled: onSettled })}
+      />,
+    );
+    const posterUri = getVideoPosterUri('media-v1');
+
+    expect(mockedCaptureRef).toHaveBeenCalledTimes(1);
+    await unmount(renderer);
+
+    const tempUri = 'file:///tmp/late-capture.jpg';
+    mockFiles.set(tempUri, 'jpeg-bytes');
+    await act(async () => {
+      capture.resolve(tempUri);
+      await flushTicks(24);
+    });
+    await settle(6);
+
+    expect(mockFiles.has(tempUri)).toBe(false);
+    expect(mockFiles.has(posterUri)).toBe(false);
+    expect(mockedUpdateMediaThumbnail).not.toHaveBeenCalled();
+    expect(onPersisted).not.toHaveBeenCalled();
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  it('落盘在途卸载（尚未写 DB）：保存完成后删掉新写入的海报，不写 DB / 不回调', async () => {
+    const saveGate = deferred<void>();
+    const originalSave = storage.saveVideoPoster;
+    const saveSpy = jest
+      .spyOn(storage, 'saveVideoPoster')
+      .mockImplementation(async (mediaId, src) => {
+        await saveGate.promise;
+        return originalSave(mediaId, src);
+      });
+    try {
+      const onPersisted = jest.fn();
+      const onSettled = jest.fn();
+      const renderer = await mount(
+        <VideoPoster
+          {...posterProps({ onPosterPersisted: onPersisted, onPosterSettled: onSettled })}
+        />,
+      );
+      const posterUri = getVideoPosterUri('media-v1');
+
+      expect(saveSpy).toHaveBeenCalledTimes(1);
+      await unmount(renderer);
+
+      await act(async () => {
+        saveGate.resolve();
+        await flushTicks(24);
+      });
+      await settle(8);
+
+      expect(mockFiles.has(posterUri)).toBe(false);
+      expect(mockedUpdateMediaThumbnail).not.toHaveBeenCalled();
+      expect(onPersisted).not.toHaveBeenCalled();
+      expect(onSettled).not.toHaveBeenCalled();
+    } finally {
+      saveSpy.mockRestore();
+    }
+  });
+});
+
+describe('视频封面：整体超时（快速评审 #3）', () => {
+  it('generate 永不返回：10s 后 fallback + settled(null) + 注册表清空，之后重新挂载可重试成功', async () => {
+    jest.useFakeTimers();
+    try {
+      mockGenerateImpl = jest.fn(() => new Promise<unknown[]>(() => {}));
+      const onSettled = jest.fn();
+
+      let renderer!: ReactTestRenderer;
+      await act(async () => {
+        renderer = create(<VideoPoster {...posterProps({ onPosterSettled: onSettled })} />);
+        await flushTicks(12);
+      });
+      renderers.push(renderer);
+      await settle(4);
+
+      expect(totalGenerateCalls()).toBe(1);
+      expect(isVideoPosterInFlight('media-v1')).toBe(true);
+      expect(onSettled).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10000);
+        await flushTicks(24);
+      });
+      await settle(8);
+
+      expect(onSettled).toHaveBeenCalledWith(null);
+      expect(warnMessages.join('\n')).toContain('Video poster task timed out');
+      expect(byTestId(renderer, 'video-poster-fallback').length).toBeGreaterThan(0);
+      expect(isVideoPosterInFlight('media-v1')).toBe(false);
+      expect(mockFiles.has(getVideoPosterUri('media-v1'))).toBe(false);
+
+      // 超时不是永久失败：下一次挂载重新生成成功。
+      installDefaultGenerate();
+      const retry = await mount(<VideoPoster {...posterProps()} />);
+      expect(totalGenerateCalls()).toBe(2);
+      expect(byTestId(retry, 'video-poster-image')[0].props.source).toEqual({
+        uri: getVideoPosterUri('media-v1'),
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('视频封面：超时后底层操作才完成（快速评审 #3）', () => {
+  it('超时后 captureRef 才返回：被放弃的尝试自行清掉临时截图，不悄悄落最终海报 / 不写 DB', async () => {
+    jest.useFakeTimers();
+    try {
+      const capture = deferred<string>();
+      mockedCaptureRef.mockImplementationOnce(() => capture.promise);
+      const onSettled = jest.fn();
+
+      let renderer!: ReactTestRenderer;
+      await act(async () => {
+        renderer = create(<VideoPoster {...posterProps({ onPosterSettled: onSettled })} />);
+        await flushTicks(12);
+      });
+      renderers.push(renderer);
+      await settle(4);
+      expect(mockedCaptureRef).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10000);
+        await flushTicks(24);
+      });
+      await settle(6);
+      expect(onSettled).toHaveBeenCalledWith(null);
+      expect(byTestId(renderer, 'video-poster-fallback').length).toBeGreaterThan(0);
+
+      const lateTmp = 'file:///tmp/late-after-timeout.jpg';
+      mockFiles.set(lateTmp, 'jpeg');
+      await act(async () => {
+        capture.resolve(lateTmp);
+        await flushTicks(24);
+      });
+      await settle(8);
+
+      expect(mockFiles.has(lateTmp)).toBe(false);
+      expect(mockFiles.has(getVideoPosterUri('media-v1'))).toBe(false);
+      expect(mockedUpdateMediaThumbnail).not.toHaveBeenCalled();
+      expect(byTestId(renderer, 'video-poster-image')).toHaveLength(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

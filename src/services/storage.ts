@@ -3,6 +3,7 @@ import {
   copyAsync,
   deleteAsync,
   makeDirectoryAsync,
+  moveAsync,
   documentDirectory,
 } from 'expo-file-system/legacy';
 import { MediaItem } from '../types';
@@ -13,12 +14,55 @@ export const MEDIA_DIR_PATH = MEDIA_DIR;
 
 export const VIDEO_POSTER_FILE_PREFIX = 'video-poster-';
 
-// 视频海报的确定性文件名：由 media id 派生，重复生成/清理都指向同一个文件。
-// 只保留文件名安全字符，避免 media id 里的分隔符破坏 media 目录结构。
-export const getVideoPosterFileName = (mediaId: string): string => {
-  const safeId = mediaId.replace(/[^a-zA-Z0-9._-]/g, '_');
-  return `${VIDEO_POSTER_FILE_PREFIX}${safeId}.jpg`;
+/**
+ * media id → 文件名安全的无碰撞编码：UTF-8 字节的十六进制（只含 0-9a-f）。
+ * 不能用「非法字符替换成 _」这类有损清洗：backup 导入的任意 id 里 a/b、a_b 会
+ * 映射到同一文件名；全小写十六进制同时满足 iOS/Android 大小写不敏感文件系统。
+ */
+const encodeMediaIdForFileName = (mediaId: string): string => {
+  let hex = '';
+  const pushByte = (byte: number): void => {
+    hex += byte.toString(16).padStart(2, '0');
+  };
+
+  for (let index = 0; index < mediaId.length; index += 1) {
+    let codePoint = mediaId.charCodeAt(index);
+    if (codePoint >= 0xd800 && codePoint <= 0xdbff && index + 1 < mediaId.length) {
+      const next = mediaId.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        codePoint = ((codePoint - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+        index += 1;
+      } else {
+        codePoint = 0xfffd;
+      }
+    } else if (codePoint >= 0xdc00 && codePoint <= 0xdfff) {
+      codePoint = 0xfffd;
+    }
+
+    if (codePoint < 0x80) {
+      pushByte(codePoint);
+    } else if (codePoint < 0x800) {
+      pushByte(0xc0 | (codePoint >> 6));
+      pushByte(0x80 | (codePoint & 0x3f));
+    } else if (codePoint < 0x10000) {
+      pushByte(0xe0 | (codePoint >> 12));
+      pushByte(0x80 | ((codePoint >> 6) & 0x3f));
+      pushByte(0x80 | (codePoint & 0x3f));
+    } else {
+      pushByte(0xf0 | (codePoint >> 18));
+      pushByte(0x80 | ((codePoint >> 12) & 0x3f));
+      pushByte(0x80 | ((codePoint >> 6) & 0x3f));
+      pushByte(0x80 | (codePoint & 0x3f));
+    }
+  }
+
+  return hex;
 };
+
+// 视频海报的确定性文件名：由 media id 无碰撞编码派生（video-poster-<hex>.jpg），
+// 重复生成/清理都指向同一个文件；编码对完整 id 是单射的。
+export const getVideoPosterFileName = (mediaId: string): string =>
+  `${VIDEO_POSTER_FILE_PREFIX}${encodeMediaIdForFileName(mediaId)}.jpg`;
 
 export const getVideoPosterUri = (mediaId: string): string =>
   MEDIA_DIR + getVideoPosterFileName(mediaId);
@@ -50,14 +94,27 @@ export const deleteMedia = async (uri: string): Promise<void> => {
 
 /**
  * 把 view-shot 捕获的临时海报文件迁入 media 目录（确定性路径）。
- * 临时文件无论成功失败都会删除；成功返回持久化的 file:// URI。
+ *
+ * 先复制到同目录的 `.part` 临时文件，确认复制成功后再替换最终文件：copy 中途失败
+ * 只会在 `.part` 留半成品并在这里清掉，不会让「存在即有效」的确定性海报路径
+ * 被一个损坏/不完整文件永久占据。临时捕获文件无论成功失败都会删除；
+ * 成功返回持久化的 file:// URI。
  */
 export const saveVideoPoster = async (mediaId: string, sourceUri: string): Promise<string> => {
+  const destUri = getVideoPosterUri(mediaId);
+  const stagingUri = `${destUri}.part`;
   try {
     await ensureMediaDir();
-    const destUri = getVideoPosterUri(mediaId);
-    await copyAsync({ from: sourceUri, to: destUri });
-    return destUri;
+    try {
+      await copyAsync({ from: sourceUri, to: stagingUri });
+      // 目标可能存在旧的损坏海报：先删再 move（部分平台 move 到已存在路径会失败）。
+      await deleteAsync(destUri, { idempotent: true });
+      await moveAsync({ from: stagingUri, to: destUri });
+      return destUri;
+    } catch (error) {
+      await deleteMedia(stagingUri);
+      throw error;
+    }
   } finally {
     try {
       await deleteAsync(sourceUri, { idempotent: true });
