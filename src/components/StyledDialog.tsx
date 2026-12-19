@@ -12,6 +12,7 @@ interface DialogButton {
   text: string;
   onPress?: () => void;
   style?: 'default' | 'cancel' | 'destructive';
+  testID?: string;
 }
 
 interface StyledDialogProps {
@@ -35,6 +36,10 @@ export const StyledDialog: React.FC<StyledDialogProps> = ({
   buttons,
   onDismiss,
 }) => {
+  // 4+ 个按钮（如未保存弹窗：取消/放弃/存草稿退出/保存）横向排不下，
+  // 改为纵向堆叠保证文案可读；≤3 个按钮保持原有横排布局。
+  const stacked = buttons.length > 3;
+
   const getButtonStyle = (style?: 'default' | 'cancel' | 'destructive') => {
     switch (style) {
       case 'cancel':
@@ -67,14 +72,20 @@ export const StyledDialog: React.FC<StyledDialogProps> = ({
                 <Text style={styles.title}>{title}</Text>
                 <Text style={styles.message}>{message}</Text>
               </View>
-              <View style={styles.buttonContainer}>
+              <View
+                testID="styled-dialog-buttons"
+                style={[styles.buttonContainer, stacked && styles.buttonContainerStacked]}
+              >
                 {buttons.map((button, index) => (
                   <TouchableOpacity
                     key={index}
+                    testID={button.testID}
                     style={[
                       styles.button,
+                      stacked && styles.buttonStacked,
                       getButtonStyle(button.style),
-                      index < buttons.length - 1 && styles.buttonBorder,
+                      index < buttons.length - 1 &&
+                        (stacked ? styles.buttonStackBorder : styles.buttonBorder),
                     ]}
                     onPress={button.onPress}
                     activeOpacity={0.7}
@@ -149,15 +160,26 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: '#e2ddd8',
   },
+  buttonContainerStacked: {
+    flexDirection: 'column',
+  },
   button: {
     flex: 1,
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  buttonStacked: {
+    flex: 0,
+    paddingVertical: 15,
+  },
   buttonBorder: {
     borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: '#e2ddd8',
+  },
+  buttonStackBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#e2ddd8',
   },
   buttonDefault: {},
   buttonCancel: {},

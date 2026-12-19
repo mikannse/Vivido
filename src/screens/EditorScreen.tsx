@@ -40,6 +40,8 @@ import { StyledDialog } from '../components/StyledDialog';
 import { assignMediaPositions, getMediaFileExtension, getOrderedMedia } from '../utils/media';
 import { formatDateInputValue, getWeekDayLabel, parseDateInputValue } from '../utils/date';
 import { computeCaretCenteredScrollOffset } from '../utils/caretScroll';
+import { useDraftAutosave } from '../hooks/useDraftAutosave';
+import { getDraftSignature, pickDraftFields, type DraftFields } from '../utils/draftAutosave';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Editor'>;
 type EditorRouteProp = RouteProp<RootStackParamList, 'Editor'>;
@@ -81,6 +83,7 @@ export const EditorScreen: React.FC = () => {
   const [saveErrorDialogVisible, setSaveErrorDialogVisible] = useState(false);
   const [libraryPermissionDialogVisible, setLibraryPermissionDialogVisible] = useState(false);
   const [unsavedDialogVisible, setUnsavedDialogVisible] = useState(false);
+  const [discardErrorDialogVisible, setDiscardErrorDialogVisible] = useState(false);
   const [draftDialogVisible, setDraftDialogVisible] = useState(false);
 
   // Date picker
@@ -92,8 +95,14 @@ export const EditorScreen: React.FC = () => {
 
   // Track unsaved changes
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
-  const draftSaveTimer = useRef<NodeJS.Timeout | null>(null);
+  const hasUnsavedChangesRef = useRef(false);
+  const isSavingRef = useRef(false);
+  // 最终离开（保存成功 / 放弃 / 存草稿退出）时置 true，beforeRemove 直接放行。
+  const allowLeaveRef = useRef(false);
+  // 捕获触发离开时的导航动作，之后用它放行。
+  const pendingNavigationRef = useRef<(() => void) | null>(null);
+  const leaveRequestInFlightRef = useRef(false);
+  const draftCheckBaselineRef = useRef<DraftFields | null>(null);
 
   // Store initial values for change detection
   const [initialTitle, setInitialTitle] = useState('');
@@ -103,6 +112,25 @@ export const EditorScreen: React.FC = () => {
 
   // Draft data for restore dialog
   const [draftData, setDraftData] = useState<Draft | null>(null);
+
+  // Draft autosave state machine: 2s debounce + background/keyboard/leave fallbacks.
+  const draftFields: DraftFields = { title, content, date, media, tags };
+  const draftAutosave = useDraftAutosave({
+    draftId: getDraftId(diaryId),
+    diaryId: diaryId ?? null,
+    fields: draftFields,
+    saveDraft,
+  });
+  const {
+    status: draftSaveStatus,
+    statusText: draftStatusText,
+    flush: flushDraft,
+    suspend: suspendDraft,
+    resume: resumeDraft,
+    initialize: initializeDraft,
+    markRestored: markDraftRestored,
+    setBaseline: setDraftBaseline,
+  } = draftAutosave;
 
   // Keyboard avoidance: keep the caret vertically centered while the keyboard is open.
   const scrollRef = useRef<ScrollView>(null);
@@ -223,45 +251,22 @@ export const EditorScreen: React.FC = () => {
     return () => changeFrame.remove();
   }, [scheduleCaretCenter]);
 
-  // Auto-save draft with debounce
-  useEffect(() => {
-    if (isSaving) return;
-
-    if (draftSaveTimer.current) {
-      clearTimeout(draftSaveTimer.current);
-    }
-
-    const hasContent = !!(title.trim() || content.trim() || media.length > 0);
-    if (hasContent) {
-      draftSaveTimer.current = setTimeout(() => {
-        autoSaveDraft();
-      }, 2000);
-    }
-
-    return () => {
-      if (draftSaveTimer.current) {
-        clearTimeout(draftSaveTimer.current);
-      }
-    };
-    // 仅在编辑内容变化时触发防抖保存；autoSaveDraft/isSaving 每次渲染都会
-    // 重建，纳入依赖会破坏防抖节奏（每次渲染都重设定时器），故刻意省略。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, content, date, media, tags]);
-
   // Track unsaved changes
   useEffect(() => {
+    let hasChanges: boolean;
     if (isEditing) {
-      const hasChanges =
+      hasChanges =
         title !== initialTitle ||
         content !== initialContent ||
         date !== initialDate ||
         JSON.stringify(media) !== JSON.stringify(originalMedia) ||
         JSON.stringify(tags) !== JSON.stringify(initialTags);
-      setHasUnsavedChanges(hasChanges);
     } else {
-      const hasContent = !!(title.trim() || content.trim() || media.length > 0);
-      setHasUnsavedChanges(hasContent);
+      hasChanges = !!(title.trim() || content.trim() || media.length > 0);
     }
+    // beforeRemove 与异步保存回调需要同步读到最新值，不能只依赖 state。
+    hasUnsavedChangesRef.current = hasChanges;
+    setHasUnsavedChanges(hasChanges);
   }, [
     title,
     content,
@@ -279,81 +284,65 @@ export const EditorScreen: React.FC = () => {
   // Listen for navigation events to detect back gesture/button
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-      if (isSaving || !hasUnsavedChanges) {
+      if (allowLeaveRef.current || (!hasUnsavedChanges && !hasUnsavedChangesRef.current)) {
         return;
       }
 
       e.preventDefault();
 
-      setPendingNavigation(() => () => {
-        navigation.dispatch(e.data.action);
-      });
+      if (isSaving || isSavingRef.current || leaveRequestInFlightRef.current) {
+        return;
+      }
 
-      setUnsavedDialogVisible(true);
+      leaveRequestInFlightRef.current = true;
+      // 捕获本次导航动作，之后用它放行，不再依赖再次 goBack()。
+      const action = e.data.action;
+      pendingNavigationRef.current = () => {
+        navigation.dispatch(action);
+      };
+
+      void (async () => {
+        try {
+          // 弹窗出现前先把最新草稿落盘；即使失败也弹窗，状态显示「草稿未存」。
+          await flushDraft();
+        } catch (error) {
+          console.error('Failed to flush draft before leaving:', error);
+        } finally {
+          leaveRequestInFlightRef.current = false;
+        }
+        // 若等待期间保存流程已启动或最终已放行，不再补弹离页弹窗。
+        if (allowLeaveRef.current || isSavingRef.current) return;
+        setUnsavedDialogVisible(true);
+      })();
     });
 
     return unsubscribe;
-  }, [navigation, hasUnsavedChanges, isSaving]);
+  }, [navigation, flushDraft, hasUnsavedChanges, isSaving]);
 
-  const checkDraft = async (compareWith?: {
-    title: string;
-    content: string;
-    date: string;
-    media: MediaItem[];
-    tags: Tag[];
-  }) => {
+  const checkDraft = async (compareWith?: DraftFields) => {
     try {
       const draftId = getDraftId(diaryId);
       const draft = await getDraft(draftId);
-      if (!draft) return;
-
-      if (compareWith) {
-        const isIdentical =
-          draft.title === compareWith.title &&
-          draft.content === compareWith.content &&
-          draft.date === compareWith.date &&
-          JSON.stringify(draft.media) === JSON.stringify(compareWith.media) &&
-          JSON.stringify(draft.tags) === JSON.stringify(compareWith.tags);
-
-        if (isIdentical) {
-          await deleteDraft(draftId);
-          return;
-        }
+      if (!draft) {
+        initializeDraft(compareWith);
+        return;
       }
 
+      if (
+        compareWith &&
+        getDraftSignature(pickDraftFields(draft)) === getDraftSignature(compareWith)
+      ) {
+        await deleteDraft(draftId);
+        initializeDraft(compareWith);
+        return;
+      }
+
+      draftCheckBaselineRef.current = compareWith ?? null;
       setDraftData(draft);
       setDraftDialogVisible(true);
     } catch (error) {
       console.error('Failed to check draft:', error);
-    }
-  };
-
-  const autoSaveDraft = async () => {
-    try {
-      const draftId = getDraftId(diaryId);
-
-      const hasChanges = isEditing
-        ? title !== initialTitle ||
-          content !== initialContent ||
-          date !== initialDate ||
-          JSON.stringify(media) !== JSON.stringify(originalMedia) ||
-          JSON.stringify(tags) !== JSON.stringify(initialTags)
-        : !!(title.trim() || content.trim() || media.length > 0);
-
-      if (!hasChanges) return;
-
-      await saveDraft({
-        id: draftId,
-        diaryId: diaryId || null,
-        title,
-        content,
-        date,
-        media,
-        tags,
-        updatedAt: Date.now(),
-      });
-    } catch (error) {
-      console.error('Failed to auto-save draft:', error);
+      initializeDraft(compareWith);
     }
   };
 
@@ -364,6 +353,9 @@ export const EditorScreen: React.FC = () => {
     setDate(draftData.date);
     setMedia(draftData.media);
     setTags(draftData.tags);
+    draftCheckBaselineRef.current = null;
+    // 用草稿自带的 updatedAt 作为「草稿已存 HH:mm」，恢复后不重复写入。
+    markDraftRestored(draftData);
     setDraftDialogVisible(false);
   };
 
@@ -375,32 +367,45 @@ export const EditorScreen: React.FC = () => {
       console.error('Failed to delete draft:', error);
     }
     setDraftDialogVisible(false);
+    initializeDraft(draftCheckBaselineRef.current ?? undefined);
+    draftCheckBaselineRef.current = null;
+  };
+
+  const handleDraftDialogDismiss = () => {
+    setDraftDialogVisible(false);
+    initializeDraft(draftCheckBaselineRef.current ?? undefined);
+    draftCheckBaselineRef.current = null;
   };
 
   const loadDiary = async (id: string) => {
     try {
       const diary = await getDiaryById(id);
       if (diary) {
+        const diaryDate = formatDateInputValue(diary.createdAt);
+        const orderedMedia = assignMediaPositions(getOrderedMedia(diary.media));
+        const loadedFields: DraftFields = {
+          title: diary.title,
+          content: diary.content,
+          date: diaryDate,
+          media: orderedMedia,
+          tags: diary.tags,
+        };
+        // 先记录加载基线：即使在 getDraft 尚未返回时用户又编辑、或退后台，
+        // 也能区分「日记原值」与「用户实际修改」，pre-init 兜底不会写原值。
+        setDraftBaseline(loadedFields);
         setTitle(diary.title);
         setContent(diary.content);
-        setDate(formatDateInputValue(diary.createdAt));
+        setDate(diaryDate);
         setInitialCreatedAt(diary.createdAt);
-        const orderedMedia = assignMediaPositions(getOrderedMedia(diary.media));
         setMedia(orderedMedia);
         setOriginalMedia(orderedMedia);
         setTags(diary.tags);
         setInitialTitle(diary.title);
         setInitialContent(diary.content);
-        setInitialDate(formatDateInputValue(diary.createdAt));
+        setInitialDate(diaryDate);
         setInitialTags(diary.tags);
 
-        await checkDraft({
-          title: diary.title,
-          content: diary.content,
-          date: formatDateInputValue(diary.createdAt),
-          media: orderedMedia,
-          tags: diary.tags,
-        });
+        await checkDraft(loadedFields);
       } else {
         setNotFoundDialogVisible(true);
       }
@@ -433,7 +438,7 @@ export const EditorScreen: React.FC = () => {
           fileName: asset.fileName,
           mimeType: asset.mimeType,
         }));
-        setMedia(assignMediaPositions([...media, ...newMedia]));
+        handleMediaChange(assignMediaPositions([...media, ...newMedia]));
       }
     } catch (error) {
       console.error('Failed to pick image:', error);
@@ -456,7 +461,7 @@ export const EditorScreen: React.FC = () => {
           fileName: asset.name,
           mimeType: asset.mimeType,
         }));
-        setMedia(assignMediaPositions([...media, ...newMedia]));
+        handleMediaChange(assignMediaPositions([...media, ...newMedia]));
       }
     } catch (error) {
       console.error('Failed to pick audio:', error);
@@ -470,7 +475,24 @@ export const EditorScreen: React.FC = () => {
     setTimeout(pick, 300);
   };
 
+  // 日记保存期间锁定所有可变更字段的入口，避免用户在 suspend 窗口继续编辑。
+  const handleTitleChange = (text: string) => {
+    if (isSavingRef.current) return;
+    setTitle(text);
+  };
+
+  const handleMediaChange = (nextMedia: MediaItem[]) => {
+    if (isSavingRef.current) return;
+    setMedia(nextMedia);
+  };
+
+  const handleTagsChange = (nextTags: Tag[]) => {
+    if (isSavingRef.current) return;
+    setTags(nextTags);
+  };
+
   const handleContentChange = (text: string) => {
+    if (isSavingRef.current) return;
     contentRef.current = text;
     setContent(text);
     scheduleCaretCenter();
@@ -510,31 +532,33 @@ export const EditorScreen: React.FC = () => {
       uri,
       mimeType: 'audio/mp4',
     };
-    setMedia(assignMediaPositions([...media, newAudio]));
+    handleMediaChange(assignMediaPositions([...media, newAudio]));
   };
 
   const handleSave = async (skipNavigation?: boolean) => {
+    if (isSavingRef.current) {
+      return false;
+    }
+
     if (!title.trim() && !content.trim() && media.length === 0) {
       setEmptyContentDialogVisible(true);
       return false;
     }
 
-    // Clear draft auto-save timer to prevent race after manual save
-    if (draftSaveTimer.current) {
-      clearTimeout(draftSaveTimer.current);
-      draftSaveTimer.current = null;
-    }
-
     setLoading(true);
     setIsSaving(true);
+    isSavingRef.current = true;
     const newlySavedUris: string[] = [];
     try {
+      // Stop autosave and wait for any in-flight draft write so a late write
+      // cannot resurrect the draft after the diary save deletes it.
+      await suspendDraft();
+
       const parsedCreatedAt = parseDateInputValue(date, isEditing ? initialCreatedAt : Date.now());
 
       if (parsedCreatedAt === null) {
         setInvalidDateDialogVisible(true);
-        setLoading(false);
-        setIsSaving(false);
+        resumeDraft();
         return false;
       }
 
@@ -580,7 +604,10 @@ export const EditorScreen: React.FC = () => {
       const draftId = getDraftId(diaryId);
       await deleteDraft(draftId);
 
+      allowLeaveRef.current = true;
+      hasUnsavedChangesRef.current = false;
       setHasUnsavedChanges(false);
+      isSavingRef.current = false;
       setIsSaving(false);
       if (isEditing) {
         setInitialTitle(title.trim());
@@ -605,15 +632,99 @@ export const EditorScreen: React.FC = () => {
           // Ignore cleanup errors
         }
       }
+      resumeDraft();
       setSaveErrorDialogVisible(true);
       return false;
     } finally {
+      isSavingRef.current = false;
       setLoading(false);
       setIsSaving(false);
     }
   };
 
+  const closeUnsavedDialog = () => {
+    setUnsavedDialogVisible(false);
+    pendingNavigationRef.current = null;
+    leaveRequestInFlightRef.current = false;
+  };
+
+  const handleDiscardAndLeave = async () => {
+    const pending = pendingNavigationRef.current;
+    setUnsavedDialogVisible(false);
+    setDiscardErrorDialogVisible(false);
+    leaveRequestInFlightRef.current = true;
+    try {
+      // 先等可能仍在途的草稿写入结束，再删除；之后自动保存保持挂起，防复活。
+      await suspendDraft();
+      await deleteDraft(getDraftId(diaryId));
+    } catch (error) {
+      console.error('Failed to delete draft on discard:', error);
+      // 删除失败时不能静默离页：草稿还在，恢复自动保存并留在编辑器，
+      // 展示可重试的错误弹窗，由用户选择重试或取消。
+      resumeDraft();
+      leaveRequestInFlightRef.current = false;
+      pendingNavigationRef.current = pending;
+      setDiscardErrorDialogVisible(true);
+      return;
+    }
+    pendingNavigationRef.current = null;
+    leaveRequestInFlightRef.current = false;
+    allowLeaveRef.current = true;
+    hasUnsavedChangesRef.current = false;
+    setHasUnsavedChanges(false);
+    if (pending) pending();
+  };
+
+  const handleDiscardErrorCancel = () => {
+    setDiscardErrorDialogVisible(false);
+    pendingNavigationRef.current = null;
+  };
+
+  const handleSaveDraftAndLeave = async () => {
+    const pending = pendingNavigationRef.current;
+    leaveRequestInFlightRef.current = true;
+    let flushed = false;
+    try {
+      flushed = await flushDraft();
+    } catch (error) {
+      console.error('Failed to flush draft before saving draft and exiting:', error);
+    }
+    if (!flushed) {
+      // 最新写入失败：留在编辑器，状态显示「草稿未存」，可重试或放弃。
+      leaveRequestInFlightRef.current = false;
+      setUnsavedDialogVisible(false);
+      pendingNavigationRef.current = null;
+      return;
+    }
+    await suspendDraft();
+    setUnsavedDialogVisible(false);
+    pendingNavigationRef.current = null;
+    leaveRequestInFlightRef.current = false;
+    allowLeaveRef.current = true;
+    hasUnsavedChangesRef.current = false;
+    setHasUnsavedChanges(false);
+    if (pending) pending();
+  };
+
+  const handleSaveFromUnsavedDialog = async () => {
+    setUnsavedDialogVisible(false);
+    leaveRequestInFlightRef.current = true;
+    const success = await handleSave(true);
+    leaveRequestInFlightRef.current = false;
+    if (!success) {
+      pendingNavigationRef.current = null;
+      return;
+    }
+    const pending = pendingNavigationRef.current;
+    pendingNavigationRef.current = null;
+    allowLeaveRef.current = true;
+    hasUnsavedChangesRef.current = false;
+    setHasUnsavedChanges(false);
+    if (pending) pending();
+  };
+
   const handleDateConfirm = (selectedDate: Date) => {
+    if (isSavingRef.current) return;
     setDate(formatDateInputValue(selectedDate.getTime()));
     setShowDatePicker(false);
   };
@@ -633,14 +744,20 @@ export const EditorScreen: React.FC = () => {
       >
         <View style={styles.contentContainer}>
           <View style={styles.header}>
-            <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
+            <TouchableOpacity
+              testID="editor-cancel-button"
+              style={styles.headerButton}
+              onPress={() => navigation.goBack()}
+              disabled={loading || isSaving}
+            >
               <Text style={styles.cancelText}>取消</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>{isEditing ? '编辑日记' : '写日记'}</Text>
             <TouchableOpacity
+              testID="editor-save-button"
               style={[styles.headerButton, styles.saveButton]}
               onPress={() => handleSave()}
-              disabled={loading}
+              disabled={loading || isSaving}
             >
               <Text style={[styles.saveText, loading && styles.disabledText]}>
                 {loading ? '保存中...' : '保存'}
@@ -648,88 +765,118 @@ export const EditorScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            ref={scrollRef}
-            style={styles.mediaScroll}
-            contentContainerStyle={styles.scrollContentContainer}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            onScroll={handleScroll}
-            scrollEventThrottle={16}
-            onLayout={scheduleCaretCenter}
+          {/* Draft save status: honest, driven only by real saveDraft results */}
+          <View style={styles.draftStatusRow}>
+            <Text
+              testID="draft-status"
+              style={[
+                styles.draftStatusText,
+                draftSaveStatus.kind === 'error' && styles.draftStatusError,
+              ]}
+            >
+              {draftStatusText ?? ''}
+            </Text>
+          </View>
+
+          {/* 日记保存期间禁止继续编辑（输入框 editable=false + 整块 pointerEvents=none） */}
+          <View
+            testID="editor-body"
+            style={styles.editorBody}
+            pointerEvents={isSaving ? 'none' : 'auto'}
           >
-            {/* Date selector */}
-            <View style={styles.dateRow}>
-              <TouchableOpacity onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
-                <Text style={styles.dateText}>
-                  {date} {getWeekDayLabel(date)}
-                </Text>
-              </TouchableOpacity>
-              <Text style={styles.charCount}>{content.length} 字</Text>
-            </View>
-
-            {/* Title & Content area */}
-            <View style={styles.editorArea}>
-              <TextInput
-                style={styles.titleInput}
-                placeholder="标题（选填）"
-                placeholderTextColor="#c4b8ae"
-                value={title}
-                onChangeText={setTitle}
-                maxLength={100}
-                scrollEnabled={false}
-                autoCorrect={false}
-                autoCapitalize="none"
-                importantForAutofill="no"
-                multiline={false}
-                numberOfLines={1}
-              />
-              <View style={styles.divider} />
-              <TextInput
-                ref={contentInputRef}
-                style={styles.contentInput}
-                placeholder="写下今天的故事..."
-                placeholderTextColor="#c4b8ae"
-                value={content}
-                onChangeText={handleContentChange}
-                multiline
-                textAlignVertical="top"
-                scrollEnabled={false}
-                autoCorrect={false}
-                autoCapitalize="none"
-                autoFocus={!isEditing}
-                onFocus={handleContentFocus}
-                onBlur={handleContentBlur}
-                onSelectionChange={handleContentSelectionChange}
-                onContentSizeChange={handleContentSizeChange}
-              />
-            </View>
-
-            {/* Media section */}
-            <View style={styles.mediaSection}>
-              <View style={styles.mediaButtonRow}>
+            <ScrollView
+              ref={scrollRef}
+              style={styles.mediaScroll}
+              contentContainerStyle={styles.scrollContentContainer}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              onScroll={handleScroll}
+              scrollEventThrottle={16}
+              onLayout={scheduleCaretCenter}
+            >
+              {/* Date selector */}
+              <View style={styles.dateRow}>
                 <TouchableOpacity
-                  onPress={() => setShowMediaTypeDialog(true)}
+                  onPress={() => setShowDatePicker(true)}
                   activeOpacity={0.7}
-                  style={styles.mediaButtonFlex}
+                  disabled={isSaving}
                 >
-                  <Text style={styles.mediaLabel}>添加媒体</Text>
+                  <Text style={styles.dateText}>
+                    {date} {getWeekDayLabel(date)}
+                  </Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setShowAudioRecorder(true)}
-                  activeOpacity={0.7}
-                  style={styles.mediaButtonFlex}
-                >
-                  <Text style={styles.mediaLabel}>录音</Text>
-                </TouchableOpacity>
+                <Text style={styles.charCount}>{content.length} 字</Text>
               </View>
-              <MediaPicker media={media} onMediaChange={setMedia} />
-            </View>
 
-            <TagEditor selectedTags={tags} onTagsChange={setTags} />
+              {/* Title & Content area */}
+              <View style={styles.editorArea}>
+                <TextInput
+                  testID="editor-title-input"
+                  style={styles.titleInput}
+                  placeholder="标题（选填）"
+                  placeholderTextColor="#c4b8ae"
+                  value={title}
+                  onChangeText={handleTitleChange}
+                  editable={!isSaving}
+                  maxLength={100}
+                  scrollEnabled={false}
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  importantForAutofill="no"
+                  multiline={false}
+                  numberOfLines={1}
+                />
+                <View style={styles.divider} />
+                <TextInput
+                  ref={contentInputRef}
+                  testID="editor-content-input"
+                  style={styles.contentInput}
+                  placeholder="写下今天的故事..."
+                  placeholderTextColor="#c4b8ae"
+                  value={content}
+                  onChangeText={handleContentChange}
+                  editable={!isSaving}
+                  multiline
+                  textAlignVertical="top"
+                  scrollEnabled={false}
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  autoFocus={!isEditing}
+                  onFocus={handleContentFocus}
+                  onBlur={handleContentBlur}
+                  onSelectionChange={handleContentSelectionChange}
+                  onContentSizeChange={handleContentSizeChange}
+                />
+              </View>
 
-            <View style={styles.bottomPadding} />
-          </ScrollView>
+              {/* Media section */}
+              <View style={styles.mediaSection}>
+                <View style={styles.mediaButtonRow}>
+                  <TouchableOpacity
+                    onPress={() => setShowMediaTypeDialog(true)}
+                    activeOpacity={0.7}
+                    style={styles.mediaButtonFlex}
+                    disabled={isSaving}
+                  >
+                    <Text style={styles.mediaLabel}>添加媒体</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setShowAudioRecorder(true)}
+                    activeOpacity={0.7}
+                    style={styles.mediaButtonFlex}
+                    disabled={isSaving}
+                  >
+                    <Text style={styles.mediaLabel}>录音</Text>
+                  </TouchableOpacity>
+                </View>
+                <MediaPicker media={media} onMediaChange={handleMediaChange} />
+              </View>
+
+              <TagEditor selectedTags={tags} onTagsChange={handleTagsChange} />
+
+              <View style={styles.bottomPadding} />
+            </ScrollView>
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -742,15 +889,17 @@ export const EditorScreen: React.FC = () => {
           {
             text: '丢弃',
             style: 'destructive',
+            testID: 'draft-discard',
             onPress: discardDraft,
           },
           {
             text: '恢复',
             style: 'default',
+            testID: 'draft-restore',
             onPress: restoreDraft,
           },
         ]}
-        onDismiss={() => setDraftDialogVisible(false)}
+        onDismiss={handleDraftDialogDismiss}
       />
 
       {/* Not found dialog */}
@@ -837,53 +986,60 @@ export const EditorScreen: React.FC = () => {
       <StyledDialog
         visible={unsavedDialogVisible}
         title="有未保存的更改"
-        message="确定要退出吗？退出后将丢失未保存的内容。"
+        message={
+          draftSaveStatus.kind === 'error'
+            ? '草稿未存。确定要退出吗？退出后将丢失未保存的内容。'
+            : '确定要退出吗？退出后将丢失未保存的内容。'
+        }
         buttons={[
           {
             text: '取消',
             style: 'cancel',
-            onPress: () => {
-              setUnsavedDialogVisible(false);
-              setPendingNavigation(null);
-            },
+            testID: 'unsaved-cancel',
+            onPress: closeUnsavedDialog,
           },
           {
-            text: '不保存',
+            text: '放弃',
             style: 'destructive',
-            onPress: async () => {
-              setUnsavedDialogVisible(false);
-              try {
-                const draftId = getDraftId(diaryId);
-                await deleteDraft(draftId);
-              } catch (error) {
-                console.error('Failed to delete draft on discard:', error);
-              }
-              // Reset unsaved changes BEFORE dispatching navigation to prevent
-              // the beforeRemove listener from re-triggering the dialog loop (#12).
-              setHasUnsavedChanges(false);
-              if (pendingNavigation) {
-                pendingNavigation();
-                setPendingNavigation(null);
-              }
-            },
+            testID: 'unsaved-discard',
+            onPress: handleDiscardAndLeave,
+          },
+          {
+            text: '存草稿退出',
+            style: 'default',
+            testID: 'unsaved-save-draft-exit',
+            onPress: handleSaveDraftAndLeave,
           },
           {
             text: '保存',
             style: 'default',
-            onPress: async () => {
-              setUnsavedDialogVisible(false);
-              const success = await handleSave(true);
-              if (success && pendingNavigation) {
-                pendingNavigation();
-                setPendingNavigation(null);
-              }
-            },
+            testID: 'unsaved-save',
+            onPress: handleSaveFromUnsavedDialog,
           },
         ]}
-        onDismiss={() => {
-          setUnsavedDialogVisible(false);
-          setPendingNavigation(null);
-        }}
+        onDismiss={closeUnsavedDialog}
+      />
+
+      {/* 放弃时删除草稿失败：不静默离页，留在编辑器并可重试 */}
+      <StyledDialog
+        visible={discardErrorDialogVisible}
+        title="无法放弃草稿"
+        message="草稿删除失败，内容仍然保留。请重试。"
+        buttons={[
+          {
+            text: '取消',
+            style: 'cancel',
+            testID: 'discard-error-cancel',
+            onPress: handleDiscardErrorCancel,
+          },
+          {
+            text: '重试',
+            style: 'default',
+            testID: 'discard-error-retry',
+            onPress: handleDiscardAndLeave,
+          },
+        ]}
+        onDismiss={handleDiscardErrorCancel}
       />
 
       <DatePickerModal
@@ -938,6 +1094,9 @@ const styles = StyleSheet.create({
   mediaScroll: {
     flex: 1,
   },
+  editorBody: {
+    flex: 1,
+  },
   keyboardView: {
     flex: 1,
     overflow: 'hidden',
@@ -980,6 +1139,21 @@ const styles = StyleSheet.create({
   },
   scrollContentContainer: {
     paddingBottom: 32,
+  },
+  draftStatusRow: {
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 2,
+    alignItems: 'flex-end',
+    backgroundColor: PAPER_BG,
+  },
+  draftStatusText: {
+    fontSize: 12,
+    color: TEXT_MUTED,
+    fontFamily: 'LXGWWenKaiLite',
+  },
+  draftStatusError: {
+    color: '#b45309',
   },
   dateRow: {
     flexDirection: 'row',
