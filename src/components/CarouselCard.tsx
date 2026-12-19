@@ -5,6 +5,7 @@ import { MediaItem, Tag } from '../types';
 import { getOrderedMedia } from '../utils/media';
 import { VideoPoster } from './VideoPoster';
 import { colors, typography, alpha } from '../theme';
+import { useAppStartup } from '../contexts/AppStartupContext';
 
 interface CarouselCardProps {
   diary: {
@@ -33,6 +34,9 @@ const formatFullDate = (timestamp: number): string => {
  * 一屏一张、翻阅回忆的心态。颜色/字体走 theme token。
  */
 export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPress }) => {
+  // E04.1: 字体仍在加载或已加载失败时，卡片文本显式退回系统字体；字体就绪后同一实例切回自定义字体。
+  const { fontsLoaded, fontsFailed } = useAppStartup();
+  const customFontsReady = fontsLoaded && !fontsFailed;
   const orderedMedia = getOrderedMedia(diary.media);
   const cover = orderedMedia[0];
   const isVideoCover = cover?.type === 'video';
@@ -48,6 +52,7 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
           {cover ? (
             isVideoCover ? (
               <VideoPoster
+                mediaId={cover.id}
                 thumbnailUri={cover.thumbnail}
                 videoUri={cover.uri}
                 enableGeneratedThumbnail
@@ -56,14 +61,18 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
             ) : isAudioCover ? (
               <View style={styles.mediaPlaceholder}>
                 <Text style={styles.audioIcon}>♪</Text>
-                <Text style={styles.audioLabel}>语音附件</Text>
+                <Text style={[styles.audioLabel, customFontsReady && typography.body]}>
+                  语音附件
+                </Text>
               </View>
             ) : (
               <Image source={{ uri: cover.uri }} style={styles.media} contentFit="cover" />
             )
           ) : (
             <View style={styles.mediaPlaceholder}>
-              <Text style={styles.placeholderText}>{contentPreview}</Text>
+              <Text style={[styles.placeholderText, customFontsReady && typography.body]}>
+                {contentPreview}
+              </Text>
             </View>
           )}
           {orderedMedia.length > 1 && (
@@ -74,12 +83,17 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
         </View>
 
         <View style={styles.body}>
-          <Text style={styles.date}>{formatFullDate(diary.createdAt)}</Text>
-          <Text style={styles.title} numberOfLines={2}>
+          <Text style={[styles.date, customFontsReady && typography.body]}>
+            {formatFullDate(diary.createdAt)}
+          </Text>
+          <Text style={[styles.title, customFontsReady && typography.title]} numberOfLines={2}>
             {diary.title || '无标题'}
           </Text>
           {diary.content ? (
-            <Text style={styles.preview} numberOfLines={cover ? 2 : 5}>
+            <Text
+              style={[styles.preview, customFontsReady && typography.body]}
+              numberOfLines={cover ? 2 : 5}
+            >
               {diary.content}
             </Text>
           ) : null}
@@ -89,7 +103,9 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
               {diary.tags.slice(0, 4).map((tag) => (
                 <View key={tag.id} style={styles.tagPill}>
                   <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
-                  <Text style={styles.tagText}>{tag.name}</Text>
+                  <Text style={[styles.tagText, customFontsReady && typography.body]}>
+                    {tag.name}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -139,7 +155,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   placeholderText: {
-    ...typography.body,
     fontSize: 18,
     color: colors.textSecondary,
     lineHeight: 30,
@@ -151,7 +166,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   audioLabel: {
-    ...typography.body,
     fontSize: 14,
     color: colors.textSecondary,
   },
@@ -173,21 +187,18 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   date: {
-    ...typography.body,
     fontSize: 12,
     color: colors.primary,
     marginBottom: 8,
     letterSpacing: 0.5,
   },
   title: {
-    ...typography.title,
     fontSize: 22,
     color: colors.text,
     marginBottom: 10,
     lineHeight: 28,
   },
   preview: {
-    ...typography.body,
     fontSize: 15,
     color: colors.textSecondary,
     lineHeight: 24,
@@ -213,7 +224,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   tagText: {
-    ...typography.body,
     fontSize: 12,
     color: colors.textSecondary,
   },

@@ -1,4 +1,8 @@
-import { accumulateWordFrequency, type WordCount } from '../src/utils/wordcloud';
+import {
+  accumulateWordFrequency,
+  buildWordCloudData,
+  type WordCount,
+} from '../src/utils/wordcloud';
 
 const collect = (text: string): Map<string, WordCount> => {
   const map = new Map<string, WordCount>();
@@ -58,5 +62,58 @@ describe('accumulateWordFrequency', () => {
 
   it('空字符串不产出词', () => {
     expect(words('')).toEqual([]);
+  });
+});
+
+describe('buildWordCloudData（Top 20 + 1–5 级，口径不变）', () => {
+  it('按加权分排序、用原始频次分级；raw 决定 level，weighted 只决定排序', () => {
+    const map = new Map<string, WordCount>([
+      ['甲甲', { raw: 10, weighted: 10 }],
+      ['乙乙', { raw: 9, weighted: 20 }],
+      ['丙丙', { raw: 7, weighted: 7 }],
+      ['丁丁', { raw: 5, weighted: 5 }],
+      ['戊戊', { raw: 3, weighted: 3 }],
+      ['己己', { raw: 2, weighted: 2 }],
+      ['庚庚', { raw: 1, weighted: 1 }],
+    ]);
+
+    const data = buildWordCloudData(map);
+
+    // weighted 最高的“乙乙”排第一，但它的 level 由 raw 9 / maxRaw 10 = 0.9 决定 → 5。
+    expect(data.map((item) => item.word)).toEqual([
+      '乙乙',
+      '甲甲',
+      '丙丙',
+      '丁丁',
+      '戊戊',
+      '己己',
+      '庚庚',
+    ]);
+    expect(data.find((item) => item.word === '甲甲')).toEqual({
+      word: '甲甲',
+      count: 10,
+      level: 5,
+    });
+    expect(data.map((item) => item.level)).toEqual([5, 5, 4, 3, 2, 1, 1]);
+  });
+
+  it('只保留加权分 Top 20；raw < 1 的条目被过滤', () => {
+    const map = new Map<string, WordCount>();
+    for (let i = 0; i < 25; i += 1) {
+      map.set(`词${i}`, { raw: i + 1, weighted: i + 1 });
+    }
+    map.set('零词', { raw: 0, weighted: 999 });
+
+    const data = buildWordCloudData(map);
+
+    expect(data).toHaveLength(20);
+    expect(data[0].word).toBe('词24');
+    expect(data[19].word).toBe('词5');
+    expect(data.some((item) => item.word === '零词')).toBe(false);
+    expect(data.every((item) => item.count >= 1)).toBe(true);
+  });
+
+  it('空 Map 返回空数组', () => {
+    expect(buildWordCloudData(new Map())).toEqual([]);
   });
 });

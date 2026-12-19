@@ -42,7 +42,7 @@
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (LTS)
+- [Node.js](https://nodejs.org/) (LTS, ≥22.13.0 for the SQLite-backed tests)
 - [Expo Go](https://expo.dev/client) on your mobile device, or a development build
 - For Android builds: Android SDK (see [Building](#building))
 - For iOS builds: macOS with Xcode (or EAS cloud build)

@@ -31,9 +31,16 @@ import {
   deleteDraft,
   Draft,
 } from '../services/database';
-import { saveMedia, deleteMedia, deleteDiaryMedia, MEDIA_DIR_PATH } from '../services/storage';
+import {
+  saveMedia,
+  deleteMedia,
+  deleteDiaryMedia,
+  deleteVideoPoster,
+  MEDIA_DIR_PATH,
+} from '../services/storage';
 import { generateId } from '../utils/uuid';
 import { MediaPicker } from '../components/MediaPicker';
+import { VideoPoster } from '../components/VideoPoster';
 import { TagEditor } from '../components/TagEditor';
 import { AudioRecorder } from '../components/AudioRecorder';
 import { StyledDialog } from '../components/StyledDialog';
@@ -58,6 +65,12 @@ const CONTENT_INPUT_VERTICAL_PADDING = 8;
 const CONTENT_LINE_HEIGHT = 30;
 
 const getDraftId = (diaryId?: string): string => diaryId || 'new';
+
+// 选片即存：新选中视频的离屏海报补全任务。
+interface PosterJob {
+  mediaId: string;
+  videoUri: string;
+}
 
 export const EditorScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -112,6 +125,18 @@ export const EditorScreen: React.FC = () => {
 
   // Draft data for restore dialog
   const [draftData, setDraftData] = useState<Draft | null>(null);
+
+  // 选片即存海报：新选中视频的补全队列 + 等待表（保存/存草稿退出前 await 它们）。
+  const [posterJobs, setPosterJobs] = useState<PosterJob[]>([]);
+  const posterJobsRef = useRef<PosterJob[]>([]);
+  posterJobsRef.current = posterJobs;
+  const posterWaitsRef = useRef(new Map<string, Promise<void>>());
+  const posterWaitResolversRef = useRef(new Map<string, () => void>());
+  // 海报回调是异步的；用 ref 同步拿最新媒体/已保存基线，避免闭包快照滞后。
+  const mediaRef = useRef<MediaItem[]>(media);
+  mediaRef.current = media;
+  const originalMediaRef = useRef<MediaItem[]>(originalMedia);
+  originalMediaRef.current = originalMedia;
 
   // Draft autosave state machine: 2s debounce + background/keyboard/leave fallbacks.
   const draftFields: DraftFields = { title, content, date, media, tags };
@@ -360,11 +385,18 @@ export const EditorScreen: React.FC = () => {
   };
 
   const discardDraft = async () => {
+    const discardedDraft = draftData;
+    let draftDeleted = false;
     try {
       const draftId = getDraftId(diaryId);
       await deleteDraft(draftId);
+      draftDeleted = true;
     } catch (error) {
       console.error('Failed to delete draft:', error);
+    }
+    if (draftDeleted && discardedDraft) {
+      // 丢弃草稿：草稿里「未保存新选视频」的海报一并删除；已保存原视频的海报不动。
+      await deleteTemporaryVideoPosters([discardedDraft.media, mediaRef.current]);
     }
     setDraftDialogVisible(false);
     initializeDraft(draftCheckBaselineRef.current ?? undefined);
@@ -415,6 +447,83 @@ export const EditorScreen: React.FC = () => {
     }
   };
 
+  const registerPosterWait = useCallback((mediaId: string) => {
+    if (posterWaitsRef.current.has(mediaId)) return;
+    let resolve!: () => void;
+    const promise = new Promise<void>((res) => {
+      resolve = res;
+    });
+    posterWaitsRef.current.set(mediaId, promise);
+    posterWaitResolversRef.current.set(mediaId, resolve);
+  }, []);
+
+  const resolvePosterWait = useCallback((mediaId: string) => {
+    const resolve = posterWaitResolversRef.current.get(mediaId);
+    posterWaitResolversRef.current.delete(mediaId);
+    posterWaitsRef.current.delete(mediaId);
+    resolve?.();
+  }, []);
+
+  // 等当前所有选片海报任务 settle（成功、失败、超时都会 settle），
+  // 让 handleSave / 存草稿退出 的快照拿到最新 thumbnail。
+  const waitForPendingPosters = useCallback(async () => {
+    while (posterWaitsRef.current.size > 0) {
+      await Promise.all([...posterWaitsRef.current.values()]);
+    }
+  }, []);
+
+  const handlePosterPersisted = useCallback((mediaId: string, thumbnailUri: string) => {
+    const current = mediaRef.current;
+    if (!current.some((item) => item.id === mediaId)) return;
+    const next = current.map((item) =>
+      item.id === mediaId ? { ...item, thumbnail: thumbnailUri } : item,
+    );
+    // 同步更新 ref，保证 await 之后立刻保存/落草稿也能拿到新 thumbnail。
+    mediaRef.current = next;
+    setMedia(next);
+  }, []);
+
+  const handlePosterSettled = useCallback(
+    (mediaId: string, thumbnailUri: string | null) => {
+      setPosterJobs((previous) => previous.filter((job) => job.mediaId !== mediaId));
+      // 极端竞态：任务完成前该新视频已被移除 → onPosterPersisted 没写状态，
+      // 这里补删刚写出的文件，避免留下无主海报。
+      const stillSelected = mediaRef.current.some((item) => item.id === mediaId);
+      const isOriginal = originalMediaRef.current.some((item) => item.id === mediaId);
+      if (thumbnailUri && !stillSelected && !isOriginal) {
+        void deleteVideoPoster(mediaId);
+      }
+      resolvePosterWait(mediaId);
+    },
+    [resolvePosterWait],
+  );
+
+  // 只删「不在 originalMedia 里的视频」的临时海报；已保存原视频的海报绝不在
+  // 未保存编辑/放弃时删除。draftMedia 用于「发现草稿 → 丢弃」时清掉草稿里的海报。
+  const deleteTemporaryVideoPosters = useCallback(async (mediaLists: MediaItem[][]) => {
+    const originalIds = new Set(originalMediaRef.current.map((item) => item.id));
+    const tempVideoIds = new Set<string>();
+    for (const list of mediaLists) {
+      for (const item of list) {
+        if (item.type === 'video' && !originalIds.has(item.id)) {
+          tempVideoIds.add(item.id);
+        }
+      }
+    }
+    for (const job of posterJobsRef.current) {
+      if (!originalIds.has(job.mediaId)) tempVideoIds.add(job.mediaId);
+    }
+    await Promise.all([...tempVideoIds].map((id) => deleteVideoPoster(id)));
+  }, []);
+
+  const cleanupTemporaryPostersOnDiscard = useCallback(
+    async (mediaLists: MediaItem[][]) => {
+      await waitForPendingPosters();
+      await deleteTemporaryVideoPosters(mediaLists);
+    },
+    [waitForPendingPosters, deleteTemporaryVideoPosters],
+  );
+
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -438,7 +547,19 @@ export const EditorScreen: React.FC = () => {
           fileName: asset.fileName,
           mimeType: asset.mimeType,
         }));
-        handleMediaChange(assignMediaPositions([...media, ...newMedia]));
+        // 选片即存：只对新选中的视频入队生成海报；旧视频的首见补全只发生在卡片/详情。
+        // web 上 VideoPoster 不生成（Platform 保护），也不入队等待，避免保存空等。
+        const newVideos =
+          Platform.OS === 'web' ? [] : newMedia.filter((item) => item.type === 'video');
+        if (newVideos.length > 0) {
+          const jobs: PosterJob[] = newVideos.map((item) => ({
+            mediaId: item.id,
+            videoUri: item.uri,
+          }));
+          for (const job of jobs) registerPosterWait(job.mediaId);
+          setPosterJobs((previous) => [...previous, ...jobs]);
+        }
+        handleMediaChange(assignMediaPositions([...mediaRef.current, ...newMedia]));
       }
     } catch (error) {
       console.error('Failed to pick image:', error);
@@ -483,6 +604,26 @@ export const EditorScreen: React.FC = () => {
 
   const handleMediaChange = (nextMedia: MediaItem[]) => {
     if (isSavingRef.current) return;
+
+    const previousMedia = mediaRef.current;
+    const nextIds = new Set(nextMedia.map((item) => item.id));
+    const originalIds = new Set(originalMediaRef.current.map((item) => item.id));
+    const removedNewVideos = previousMedia.filter(
+      (item) => item.type === 'video' && !nextIds.has(item.id) && !originalIds.has(item.id),
+    );
+
+    if (removedNewVideos.length > 0) {
+      const removedIds = new Set(removedNewVideos.map((item) => item.id));
+      setPosterJobs((previous) => previous.filter((job) => !removedIds.has(job.mediaId)));
+      for (const item of removedNewVideos) {
+        resolvePosterWait(item.id);
+        // 未保存的新选视频被移除：删它的临时海报；已保存原视频的海报不动
+        //（原视频若在保存时被移除，由 deleteDiaryMedia(removedMedia) 负责删海报）。
+        void deleteVideoPoster(item.id);
+      }
+    }
+
+    mediaRef.current = nextMedia;
     setMedia(nextMedia);
   };
 
@@ -540,7 +681,7 @@ export const EditorScreen: React.FC = () => {
       return false;
     }
 
-    if (!title.trim() && !content.trim() && media.length === 0) {
+    if (!title.trim() && !content.trim() && mediaRef.current.length === 0) {
       setEmptyContentDialogVisible(true);
       return false;
     }
@@ -554,6 +695,10 @@ export const EditorScreen: React.FC = () => {
       // cannot resurrect the draft after the diary save deletes it.
       await suspendDraft();
 
+      // 选片海报可能还在生成：等它们 settle（成功落盘或失败）再拍保存快照，
+      // 这样快速保存也能带上 media.thumbnail，且不会在保存后写回旧对象。
+      await waitForPendingPosters();
+
       const parsedCreatedAt = parseDateInputValue(date, isEditing ? initialCreatedAt : Date.now());
 
       if (parsedCreatedAt === null) {
@@ -563,7 +708,8 @@ export const EditorScreen: React.FC = () => {
       }
 
       const savedMedia: MediaItem[] = [];
-      for (const item of assignMediaPositions(media)) {
+      // 用 ref 取等待海报后的最新 media（React 状态可能还没重渲染）。
+      for (const item of assignMediaPositions(mediaRef.current)) {
         const isInOurStorage = item.uri.startsWith(MEDIA_DIR_PATH);
         const isOriginal = originalMedia.some((m) => m.id === item.id);
 
@@ -667,6 +813,13 @@ export const EditorScreen: React.FC = () => {
       setDiscardErrorDialogVisible(true);
       return;
     }
+    // 放弃：先等选片海报任务收尾，再删掉「未保存的新选视频」的临时海报；
+    // 已保存原视频的海报不动（原视频被移除时由保存路径的 deleteDiaryMedia 删除）。
+    try {
+      await cleanupTemporaryPostersOnDiscard([mediaRef.current]);
+    } catch (error) {
+      console.warn('Failed to clean up temporary video posters on discard:', error);
+    }
     pendingNavigationRef.current = null;
     leaveRequestInFlightRef.current = false;
     allowLeaveRef.current = true;
@@ -685,7 +838,17 @@ export const EditorScreen: React.FC = () => {
     leaveRequestInFlightRef.current = true;
     let flushed = false;
     try {
-      flushed = await flushDraft();
+      // 先等选片海报任务落盘，再把最新 media（含 thumbnail）随草稿一起写入；
+      // 否则快速「存草稿退出」会写进没有 thumbnail 的旧 media 快照。
+      await waitForPendingPosters();
+      const latestFields: DraftFields = {
+        title,
+        content,
+        date,
+        media: mediaRef.current,
+        tags,
+      };
+      flushed = await flushDraft(latestFields);
     } catch (error) {
       console.error('Failed to flush draft before saving draft and exiting:', error);
     }
@@ -853,6 +1016,7 @@ export const EditorScreen: React.FC = () => {
               <View style={styles.mediaSection}>
                 <View style={styles.mediaButtonRow}>
                   <TouchableOpacity
+                    testID="editor-add-media"
                     onPress={() => setShowMediaTypeDialog(true)}
                     activeOpacity={0.7}
                     style={styles.mediaButtonFlex}
@@ -879,6 +1043,26 @@ export const EditorScreen: React.FC = () => {
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      {/* 选片即存：离屏海报补全宿主（KeyboardAvoidingView 会裁剪，故作为兄弟节点）。
+          保持真实非零尺寸（不 display:none / 0×0 / opacity:0），view-shot 才能截到像素；
+          位置移出屏幕可视区，用户看不到；pointerEvents=none 不拦截任何操作。 */}
+      {posterJobs.length > 0 && (
+        <View style={styles.posterHost} pointerEvents="none" testID="video-poster-host">
+          {posterJobs.map((job) => (
+            <VideoPoster
+              key={job.mediaId}
+              mediaId={job.mediaId}
+              videoUri={job.videoUri}
+              enableGeneratedThumbnail
+              persistThumbnailToDatabase={false}
+              onPosterPersisted={(thumbnailUri) => handlePosterPersisted(job.mediaId, thumbnailUri)}
+              onPosterSettled={(thumbnailUri) => handlePosterSettled(job.mediaId, thumbnailUri)}
+              style={styles.posterHostItem}
+            />
+          ))}
+        </View>
+      )}
 
       {/* Draft restore dialog */}
       <StyledDialog
@@ -1057,16 +1241,19 @@ export const EditorScreen: React.FC = () => {
           {
             text: '图片/视频',
             style: 'default',
+            testID: 'media-type-images-videos',
             onPress: () => openMediaPicker(pickImage),
           },
           {
             text: '音频文件',
             style: 'default',
+            testID: 'media-type-audio',
             onPress: () => openMediaPicker(pickAudio),
           },
           {
             text: '取消',
             style: 'cancel',
+            testID: 'media-type-cancel',
             onPress: () => setShowMediaTypeDialog(false),
           },
         ]}
@@ -1240,5 +1427,17 @@ const styles = StyleSheet.create({
   },
   bottomPadding: {
     height: 40,
+  },
+  // 离屏选片海报宿主：真实 320×240，放在屏幕可视区外（不用 opacity:0 / 0×0）。
+  posterHost: {
+    position: 'absolute',
+    top: 0,
+    left: -1000,
+    width: 320,
+    height: 240,
+  },
+  posterHostItem: {
+    width: 320,
+    height: 240,
   },
 });

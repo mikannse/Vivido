@@ -1,0 +1,30 @@
+  console.log
+    [E05.1 baseline] ScrollView + diaries.map (100 results): rows mounted = 100/100 (content reads 100); equivalent-value filter change (fresh objects) re-rendered rows = 100/100 (content reads 100)
+
+      at Object.log (tests/_e05.1-baseline.measure.test.tsx:297:11)
+
+  console.log
+    [E05.1 after] current DiscoveryScreen first pass (no native layout yet): unique rows mounted = 10/100
+
+      at Object.log (tests/_e05.1-baseline.measure.test.tsx:327:11)
+
+  console.log
+    [E05.1 timing] first mount -> results flushed (in-process react-test-renderer, 15 runs): before ScrollView+map median 10.93 ms (min 10.52, max 17.00); after FlatList+memo median 3.74 ms (min 3.51, max 5.36)
+
+      at Object.log (tests/_e05.1-baseline.measure.test.tsx:392:11)
+
+  console.log
+    [E05.1 timing] caveat: Jest/react-test-renderer JS only (no native layout/paint); before replica renders only the list section from in-hand data, after renders the whole screen incl. header/tags/word cloud + mocked async queries. Indicative only; NOT a device frame-time claim.
+
+      at Object.log (tests/_e05.1-baseline.measure.test.tsx:395:11)
+
+PASS tests/_e05.1-baseline.measure.test.tsx
+  ✓ BEFORE (ScrollView + diaries.map replica): 100/100 rows mounted, 100/100 rows re-rendered on fresh equal-value data (127 ms)
+  ✓ AFTER (current DiscoveryScreen): first pass shows 10 unique rows, not 100 (42 ms)
+  ✓ TIMING (harness-relative): first mount -> results flushed, before replica vs current screen (358 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       3 passed, 3 total
+Snapshots:   0 total
+Time:        0.676 s, estimated 1 s
+Ran all test suites matching /tests\/_e05.1-baseline.measure.test.tsx/i.

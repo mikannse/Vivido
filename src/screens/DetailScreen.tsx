@@ -136,6 +136,14 @@ export const DetailScreen: React.FC = () => {
     setDeleteDialogVisible(false);
   }, [diary?.id, diaryId]);
 
+  // 视频海报可能在删除确认框已打开后才落盘：让待删除快照跟上最新 diary，
+  // 确认删除时 deleteDiaryMedia 才会把新写入的 thumbnail 文件一并删掉。
+  useEffect(() => {
+    if (pendingDeleteRef.current && diary && pendingDeleteRef.current.id === diary.id) {
+      pendingDeleteRef.current = diary;
+    }
+  }, [diary]);
+
   // Reset media scroll and land at the top when a different diary arrives.
   // Reloading the same diary (e.g. returning from Editor) keeps the position.
   useEffect(() => {
@@ -287,6 +295,20 @@ export const DetailScreen: React.FC = () => {
     }
   };
 
+  const handleVideoPosterPersisted = (mediaId: string, thumbnailUri: string) => {
+    setDiary((previous) => {
+      if (!previous) return previous;
+      const target = previous.media.find((item) => item.id === mediaId);
+      if (!target || target.thumbnail === thumbnailUri) return previous;
+      return {
+        ...previous,
+        media: previous.media.map((item) =>
+          item.id === mediaId ? { ...item, thumbnail: thumbnailUri } : item,
+        ),
+      };
+    });
+  };
+
   const renderMediaItem = ({ item, index }: { item: MediaItem; index: number }) => {
     if (item.type === 'video') {
       return (
@@ -297,9 +319,11 @@ export const DetailScreen: React.FC = () => {
           activeOpacity={0.95}
         >
           <VideoPoster
+            mediaId={item.id}
             thumbnailUri={item.thumbnail}
             videoUri={item.uri}
             enableGeneratedThumbnail
+            onPosterPersisted={(thumbnailUri) => handleVideoPosterPersisted(item.id, thumbnailUri)}
             style={styles.mediaImage}
           />
         </TouchableOpacity>

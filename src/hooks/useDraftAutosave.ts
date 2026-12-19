@@ -36,8 +36,12 @@ export interface DraftAutosave {
   initialize: (initialFields?: DraftFields) => void;
   /** 用户选择恢复草稿：种子签名与已存时间，显示该草稿的 stored HH:mm。 */
   markRestored: (draft: Draft) => void;
-  /** 立即落下最新草稿（并等待进行中的写入）。返回最新状态是否已安全落盘。 */
-  flush: () => Promise<boolean>;
+  /**
+   * 立即落下最新草稿（并等待进行中的写入）。返回最新状态是否已安全落盘。
+   * fieldsOverride：调用方提供的完整最新字段快照（例如刚补完海报的 media），
+   * 用于异步回调后 React 状态还没重渲染时，避免把旧快照写进草稿。
+   */
+  flush: (fieldsOverride?: DraftFields) => Promise<boolean>;
   /** 停止自动保存并等待进行中的写入结束（最终离开/删除草稿前调用）。 */
   suspend: () => Promise<void>;
   /** 恢复自动保存（保存失败或取消离开后调用）。 */
@@ -165,13 +169,13 @@ export function useDraftAutosave({
    *   兜底触发不能在没有真正落盘时返回成功。
    */
   const flushLatest = useCallback(
-    async (mode: 'manual' | 'automatic'): Promise<boolean> => {
+    async (mode: 'manual' | 'automatic', fieldsOverride?: DraftFields): Promise<boolean> => {
       clearTimer();
       return enqueueTask(async () => {
         if (mode === 'automatic' && suspendedRef.current) return true;
 
         for (let attempt = 0; attempt < MAX_WRITE_CHASE_ATTEMPTS; attempt += 1) {
-          const snapshot = fieldsRef.current;
+          const snapshot = fieldsOverride ?? fieldsRef.current;
           const signature = getDraftSignature(snapshot);
 
           if (!hasDraftContent(snapshot)) {
@@ -193,7 +197,7 @@ export function useDraftAutosave({
 
           const outcome = await writeSnapshot(snapshot, signature);
           if (!outcome.ok) {
-            const current = fieldsRef.current;
+            const current = fieldsOverride ?? fieldsRef.current;
             const currentSignature = getDraftSignature(current);
             if (!hasDraftContent(current)) {
               setStatus({ kind: 'idle' });
@@ -211,6 +215,17 @@ export function useDraftAutosave({
             }
             setStatus({ kind: 'error' });
             return false;
+          }
+
+          if (fieldsOverride) {
+            // 显式快照即本次要落盘的最新值；不能回读可能尚未重渲染的 fieldsRef，
+            // 否则会把刚补完的海报缩略图又追写掉。
+            setStatus(
+              hasDraftContent(snapshot)
+                ? { kind: 'saved', savedAt: lastSavedAtRef.current ?? outcome.updatedAt }
+                : { kind: 'idle' },
+            );
+            return true;
           }
 
           const latest = fieldsRef.current;
@@ -259,7 +274,10 @@ export function useDraftAutosave({
     if (dirty && initializedRef.current) scheduleDebounce();
   }, [signature, reconcileCurrentSignature, scheduleDebounce]);
 
-  const flush = useCallback(() => flushLatest('manual'), [flushLatest]);
+  const flush = useCallback(
+    (fieldsOverride?: DraftFields) => flushLatest('manual', fieldsOverride),
+    [flushLatest],
+  );
 
   const setBaseline = useCallback((baselineFields: DraftFields) => {
     baselineSignatureRef.current = getDraftSignature(baselineFields);

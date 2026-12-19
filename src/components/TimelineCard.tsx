@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Animated } from '
 import { Image } from 'expo-image';
 import { MediaItem } from '../types';
 import { getOrderedMedia } from '../utils/media';
+import { typography } from '../theme';
+import { useAppStartup } from '../contexts/AppStartupContext';
 import { VideoPoster } from './VideoPoster';
 
 interface TimelineCardProps {
@@ -85,22 +87,25 @@ const VideoIndicator = () => (
 );
 
 // Artistic date display
-const ArtisticDate = ({ timestamp }: { timestamp: number }) => {
+const ArtisticDate = ({ timestamp, customFonts }: { timestamp: number; customFonts: boolean }) => {
   const { day, month } = formatMonthDay(timestamp);
   const weekDay = formatWeekDay(timestamp);
 
   return (
     <View style={styles.artisticDate}>
-      <Text style={styles.dayNumber}>{day}</Text>
+      <Text style={[styles.dayNumber, customFonts && typography.appName]}>{day}</Text>
       <View style={styles.dateRight}>
-        <Text style={styles.monthText}>{month}</Text>
-        <Text style={styles.weekDayText}>{weekDay}</Text>
+        <Text style={[styles.monthText, customFonts && typography.body]}>{month}</Text>
+        <Text style={[styles.weekDayText, customFonts && typography.body]}>{weekDay}</Text>
       </View>
     </View>
   );
 };
 
 export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) => {
+  // E04.1: 字体仍在加载或已加载失败时，卡片文本显式退回系统字体；字体就绪后同一实例切回自定义字体。
+  const { fontsLoaded, fontsFailed } = useAppStartup();
+  const customFontsReady = fontsLoaded && !fontsFailed;
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const orderedMedia = getOrderedMedia(diary.media);
@@ -167,6 +172,7 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) =>
         {images.length === 0 && videos.length > 0 && (
           <View style={styles.mediaContainer}>
             <VideoPoster
+              mediaId={videos[0].id}
               thumbnailUri={videos[0].thumbnail}
               videoUri={videos[0].uri}
               enableGeneratedThumbnail
@@ -178,21 +184,23 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) =>
         {/* Content area */}
         <View style={styles.content}>
           {/* Artistic date */}
-          <ArtisticDate timestamp={diary.createdAt} />
+          <ArtisticDate timestamp={diary.createdAt} customFonts={customFontsReady} />
 
           {/* Text content */}
           <View style={styles.textContent}>
-            <Text style={styles.title} numberOfLines={1}>
+            <Text style={[styles.title, customFontsReady && typography.title]} numberOfLines={1}>
               {diary.title || '无标题'}
             </Text>
             {previewContent && (
-              <Text style={styles.preview} numberOfLines={2}>
+              <Text style={[styles.preview, customFontsReady && typography.body]} numberOfLines={2}>
                 {previewContent}
               </Text>
             )}
             {hasAudio && (
               <View style={styles.audioTag}>
-                <Text style={styles.audioTagText}>♪ 语音 {audios.length}</Text>
+                <Text style={[styles.audioTagText, customFontsReady && typography.body]}>
+                  ♪ 语音 {audios.length}
+                </Text>
               </View>
             )}
           </View>
@@ -297,7 +305,6 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: BRAND_GOLD,
-    fontFamily: 'PlayfairDisplay',
     lineHeight: 32,
   },
   dateRight: {
@@ -306,12 +313,10 @@ const styles = StyleSheet.create({
   monthText: {
     fontSize: 13,
     color: TEXT_SECONDARY,
-    fontFamily: 'LXGWWenKaiLite',
   },
   weekDayText: {
     fontSize: 11,
     color: TEXT_SECONDARY,
-    fontFamily: 'LXGWWenKaiLite',
     marginTop: 1,
   },
   textContent: {
@@ -321,14 +326,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     color: TEXT_PRIMARY,
-    fontFamily: 'SmileySans',
     marginBottom: 6,
     lineHeight: 22,
   },
   preview: {
     fontSize: 14,
     color: TEXT_SECONDARY,
-    fontFamily: 'LXGWWenKaiLite',
     lineHeight: 20,
   },
   audioTag: {
@@ -342,7 +345,6 @@ const styles = StyleSheet.create({
   audioTagText: {
     fontSize: 11,
     color: BRAND_GOLD,
-    fontFamily: 'LXGWWenKaiLite',
   },
   mediaCountBadge: {
     position: 'absolute',

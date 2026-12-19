@@ -57,6 +57,15 @@ jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(),
 }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
+// E05.2：EditorScreen 静态引入 VideoPoster（选片海报补全宿主），而 jest-expo
+// 没有为 expo-video 的 VideoPlayer 类提供可用 mock（import 即抛）；本套件不选视频，
+// 只需让模块可加载，不会触发任何生成。
+jest.mock('expo-video', () => ({
+  useVideoPlayer: jest.fn(() => ({
+    generateThumbnailsAsync: jest.fn(async () => []),
+    release: jest.fn(),
+  })),
+}));
 
 jest.mock('../src/services/storage', () => ({
   saveMedia: jest.fn(),

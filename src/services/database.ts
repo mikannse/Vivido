@@ -9,6 +9,17 @@ export const SCHEMA_VERSION = 3;
 
 let db: SQLite.SQLiteDatabase | null = null;
 
+// 日记列表数据版本：只在 createDiary / updateDiary / deleteDiary / replaceAllData
+// 成功提交后 +1。Home 用它判断「数据是否真的变过」；草稿写入不计入。
+// 模块级计数不落盘：新的 JS 会话从 0 开始，Home 首次加载本来也要取第 0 页。
+let diaryDataVersion = 0;
+
+export const getDiaryDataVersion = (): number => diaryDataVersion;
+
+const bumpDiaryDataVersion = (): void => {
+  diaryDataVersion += 1;
+};
+
 type DiaryRow = Omit<DiaryEntry, 'media' | 'tags'>;
 type MediaRow = MediaItem & { diaryId: string };
 type TagRow = Tag;
@@ -96,11 +107,20 @@ const ensureDraftTable = async (): Promise<void> => {
 };
 
 /**
- * Run database integrity checks and clean up orphaned records on startup.
- * Handles cases where FK CASCADE may have failed silently (e.g. PRAGMA
- * foreign_keys was off during a delete operation due to a mid-operation crash).
+ * 数据库空闲维护：完整性检查 + 孤儿清理。
+ *
+ * 以前这段逻辑在 initDatabase 末尾、会阻塞冷启动；现在由
+ * useIdleDatabaseMaintenance 在「数据库就绪 + 完成渲染」后的空闲时机调用。
+ * PRAGMA integrity_check 与四条孤儿 DELETE 的语义保持原样：处理 FK CASCADE
+ * 可能静默失败留下的记录（如删除途中崩溃、foreign_keys 关闭）。
+ *
+ * 每次冷启动（一个 JS 会话）最多执行一次（并发调用复用同一个 Promise），
+ * 错误只记录不抛出。此前失败重试后首次就绪仍可执行（那时从未执行过）。
  */
-const runIntegrityCheck = async (): Promise<void> => {
+let maintenanceCompleted = false;
+let maintenanceInFlight: Promise<void> | null = null;
+
+const performDatabaseMaintenance = async (): Promise<void> => {
   if (!db) return;
 
   try {
@@ -129,6 +149,23 @@ const runIntegrityCheck = async (): Promise<void> => {
   } catch (error) {
     console.error('[DB Integrity] Failed to run integrity check:', error);
   }
+};
+
+/**
+ * 空闲维护入口：跑一次完整性检查 + 四条孤儿清理，不向调用方抛错。
+ * - 数据库尚未初始化（db 为 null）时直接 no-op，不占用本次机会；
+ * - 每次冷启动只执行一次；进行中的调用共享同一个 Promise；
+ * - 无论成功或失败，本次冷启动都不会再重复执行（下一次 JS 会话从头开始）。
+ */
+export const runDatabaseMaintenance = (): Promise<void> => {
+  if (!db || maintenanceCompleted) return Promise.resolve();
+  if (maintenanceInFlight) return maintenanceInFlight;
+
+  maintenanceInFlight = performDatabaseMaintenance().finally(() => {
+    maintenanceCompleted = true;
+    maintenanceInFlight = null;
+  });
+  return maintenanceInFlight;
 };
 
 export const initDatabase = async (): Promise<void> => {
@@ -161,7 +198,6 @@ export const initDatabase = async (): Promise<void> => {
   await ensureTagTables();
   await ensureDraftTable();
   await ensureSchemaVersion();
-  await runIntegrityCheck();
 };
 
 const MIGRATIONS: Record<number, string[]> = {
@@ -337,22 +373,26 @@ export const getAllDiaries = async (): Promise<DiaryEntry[]> => {
   }));
 };
 
-// Paginated diary loading for better performance
-// Uses a cap per diary to bound the result set. Increased from 3 to 10 to
-// prevent audio attachments from being silently dropped when a diary has
-// >=3 visual media items plus audio (see #2).
+// Paginated diary loading for better performance.
+// Home only needs "does this page have 20 rows?" to decide hasMore, so there is
+// no COUNT(*) here; the page query alone answers it.
+// Media is capped per diary in SQL (not in JS) so the DB never returns rows the
+// UI will discard. Kept at 10 to prevent audio attachments from being silently
+// dropped when a diary has >=3 visual media items plus audio (see #2).
+const MAX_MEDIA_PER_DIARY = 10;
+
+/** 每次翻页实际取回的媒体上限：永远不超过 10（非有限数回落为 10）。 */
+const clampMediaLimitPerDiary = (mediaLimitPerDiary: number): number => {
+  if (!Number.isFinite(mediaLimitPerDiary)) return MAX_MEDIA_PER_DIARY;
+  return Math.min(Math.max(Math.floor(mediaLimitPerDiary), 0), MAX_MEDIA_PER_DIARY);
+};
+
 export const getDiariesPaginated = async (
   limit: number,
   offset: number,
   mediaLimitPerDiary: number = 10,
-): Promise<{ diaries: DiaryEntry[]; total: number }> => {
+): Promise<{ diaries: DiaryEntry[] }> => {
   if (!db) throw new Error('Database not initialized');
-
-  // Get total count for pagination indicator
-  const countResult = await db.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) as count FROM diaries',
-  );
-  const total = countResult?.count ?? 0;
 
   // Get paginated diaries
   const diaries = await db.getAllAsync<DiaryRow>(
@@ -360,37 +400,48 @@ export const getDiariesPaginated = async (
     [limit, offset],
   );
 
+  // 空页不查标签 / 媒体；Home 以「本页是否满 20 条」判断 hasMore。
   if (diaries.length === 0) {
-    return { diaries: [], total };
+    return { diaries: [] };
   }
 
   const diaryIds = diaries.map((d) => d.id);
   const tagsMap = await getTagsForDiaries(diaryIds);
 
-  // Only fetch limited media for the diaries we got (not all media)
-  // Using row_number to limit media per diary to what's needed for display
+  // Only fetch limited media for the diaries we got (not all media).
+  // row_number ranks each diary's media, and the outer WHERE filters inside
+  // SQLite: at most `effectiveMediaLimit` rows per diary reach JS. Ordering by
+  // diaryId keeps rows grouped; position + mediaRowId gives a deterministic
+  // position ASC, rowid ASC order for ties inside each diary.
+  const effectiveMediaLimit = clampMediaLimitPerDiary(mediaLimitPerDiary);
   const mediaPlaceholders = diaryIds.map(() => '?').join(',');
-  const mediaRows = await db.getAllAsync<MediaRow & { diaryId: string; rowNum: number }>(
-    `SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.diaryId ORDER BY m.position ASC, m.rowid ASC) as rowNum
-     FROM media m
-     WHERE m.diaryId IN (${mediaPlaceholders})`,
-    diaryIds,
+  const mediaRows = await db.getAllAsync<MediaRow>(
+    `WITH ranked_media AS (
+       SELECT m.*, m.rowid AS mediaRowId,
+              ROW_NUMBER() OVER (
+                PARTITION BY m.diaryId ORDER BY m.position ASC, m.rowid ASC
+              ) AS rowNum
+       FROM media m
+       WHERE m.diaryId IN (${mediaPlaceholders})
+     )
+     SELECT id, diaryId, type, uri, thumbnail, position
+     FROM ranked_media
+     WHERE rowNum <= ?
+     ORDER BY diaryId ASC, position ASC, mediaRowId ASC`,
+    [...diaryIds, effectiveMediaLimit],
   );
 
   const mediaByDiaryId = new Map<string, MediaItem[]>();
   for (const media of mediaRows) {
-    // Only keep up to mediaLimitPerDiary per diary
-    if (media.rowNum <= mediaLimitPerDiary) {
-      const existing = mediaByDiaryId.get(media.diaryId) ?? [];
-      existing.push({
-        id: media.id,
-        type: media.type,
-        uri: media.uri,
-        thumbnail: media.thumbnail,
-        position: media.position,
-      });
-      mediaByDiaryId.set(media.diaryId, existing);
-    }
+    const existing = mediaByDiaryId.get(media.diaryId) ?? [];
+    existing.push({
+      id: media.id,
+      type: media.type,
+      uri: media.uri,
+      thumbnail: media.thumbnail,
+      position: media.position,
+    });
+    mediaByDiaryId.set(media.diaryId, existing);
   }
 
   return {
@@ -399,7 +450,6 @@ export const getDiariesPaginated = async (
       media: mediaByDiaryId.get(diary.id) ?? [],
       tags: tagsMap.get(diary.id) ?? [],
     })),
-    total,
   };
 };
 
@@ -454,23 +504,12 @@ export const getAdjacentDiaryIds = async (
   return { prevId: prev?.id ?? null, nextId: next?.id ?? null };
 };
 
-/**
- * 控制 buildDiscoveryWhereClause 中哪些筛选维度生效。
- * 用于 getWordFrequency 等场景，需要部分跳过时间/日期/月份筛选。
- */
-type DiscoveryWhereOptions = {
-  disableTimeFilter?: boolean;
-  disableDateFilter?: boolean;
-  disableMonthFilter?: boolean;
-};
-
 const buildDiscoveryWhereClause = (
   query: string,
   tagIds: string[],
   timeFilter: TimeFilter,
   selectedDate?: string | null,
   monthFilter?: MonthFilter | null,
-  options?: DiscoveryWhereOptions,
 ): { whereSql: string; params: (string | number)[] } => {
   let whereSql = ' WHERE 1=1';
   const params: (string | number)[] = [];
@@ -481,18 +520,18 @@ const buildDiscoveryWhereClause = (
     params.push(searchTerm, searchTerm);
   }
 
-  if (!options?.disableDateFilter && selectedDate) {
+  if (selectedDate) {
     const range = getDateRangeForKey(selectedDate);
     if (range) {
       whereSql += ' AND createdAt >= ? AND createdAt <= ?';
       params.push(range.start, range.end);
     }
-  } else if (!options?.disableMonthFilter && monthFilter) {
+  } else if (monthFilter) {
     const startOfMonth = new Date(monthFilter.year, monthFilter.month - 1, 1).getTime();
     const endOfMonth = new Date(monthFilter.year, monthFilter.month, 0, 23, 59, 59, 999).getTime();
     whereSql += ' AND createdAt >= ? AND createdAt <= ?';
     params.push(startOfMonth, endOfMonth);
-  } else if (!options?.disableTimeFilter) {
+  } else {
     const now = new Date();
     if (timeFilter === 'week') {
       const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -570,38 +609,35 @@ export const searchDiaries = async (
   }));
 };
 
-// Get word frequency from diary content
-export const getWordFrequency = async (
-  query: string = '',
-  tagIds: string[] = [],
-  _timeFilter?: TimeFilter,
-  _selectedDate?: string | null,
-  _monthFilter?: MonthFilter | null,
-): Promise<Map<string, WordCount>> => {
+const WORD_FREQUENCY_WINDOW_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 词频统计窗口：`now` 往前 30 天所在本地自然日 00:00 起，到 `now` 所在本地自然日
+ * 23:59:59.999 为止。窗口是「本地自然日」的纯函数（同一天任何时刻都相同），
+ * 与只含本地日期的词频缓存键一致；若上界取 `now`，同一天里未来时间戳的日记会
+ * 随着时间推移先被排除、后被包含，却仍命中同一份按日缓存。
+ * 起点与基线实现保持同一口径（毫秒减法 + setHours(0,0,0,0) 避免 setMonth 跨月回滚，#7）；
+ * 明天及以后的日记仍被排除，自然日滚动后才会进入窗口。
+ */
+export const getWordFrequencyWindow = (now: Date = new Date()): { start: number; end: number } => {
+  const start = new Date(now.getTime() - WORD_FREQUENCY_WINDOW_DAYS * DAY_MS);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(now);
+  end.setHours(23, 59, 59, 999);
+  return { start: start.getTime(), end: end.getTime() };
+};
+
+// Get word frequency from diary content (all diaries in the last 30 days, regardless of filters)
+export const getWordFrequency = async (): Promise<Map<string, WordCount>> => {
   if (!db) throw new Error('Database not initialized');
 
-  // 词云始终限制近 30 天，不受当前时间筛选器影响（决策 2026-07-08）。
-  // 复用 buildDiscoveryWhereClause 的搜索词+标签筛选，但禁用时间/日期/月份筛选（#6/#11）。
-  // 用 Date.now() - 30 天避免 setMonth 跨月回滚问题（#7）。
-  const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  startDate.setHours(0, 0, 0, 0);
-
-  const { whereSql: baseWhereSql, params } = buildDiscoveryWhereClause(
-    query,
-    tagIds,
-    'all',
-    undefined,
-    undefined,
-    { disableTimeFilter: true, disableDateFilter: true, disableMonthFilter: true },
-  );
-
-  let whereSql = baseWhereSql;
-  whereSql += ' AND createdAt >= ?';
-  params.push(startDate.getTime());
+  // 词云口径固定为「近 30 天全部日记」，与搜索词/标签/时间/日期/月份筛选无关（INV-4）。
+  const { start, end } = getWordFrequencyWindow();
 
   const diaries = await db.getAllAsync<{ content: string }>(
-    `SELECT content FROM diaries${whereSql}`,
-    params,
+    'SELECT content FROM diaries WHERE createdAt >= ? AND createdAt <= ?',
+    [start, end],
   );
 
   // 分词/词频启发式收敛在 utils/wordcloud（零依赖、无 AI），不外溢到组件
@@ -637,6 +673,8 @@ export const createDiary = async (entry: DiaryEntry): Promise<void> => {
       ]);
     }
   });
+
+  bumpDiaryDataVersion();
 };
 
 export const updateDiary = async (entry: DiaryEntry): Promise<void> => {
@@ -666,6 +704,31 @@ export const updateDiary = async (entry: DiaryEntry): Promise<void> => {
       ]);
     }
   });
+
+  bumpDiaryDataVersion();
+};
+
+/**
+ * 只更新 media 行的 thumbnail（视频海报落盘后调用），不触碰日记内容/媒体顺序。
+ * 只有值确实变化时才 bump E02.1 的日记数据版本：Home 下次 focus 会重新取到
+ * thumbnail，之后 diary 对象自带缩略图 → 不会再次生成（无循环）。
+ * 未保存的 Editor 新媒体在 media 表中还没有行 → changes=0，不 bump。
+ */
+export const updateMediaThumbnail = async (
+  mediaId: string,
+  thumbnailUri: string,
+): Promise<boolean> => {
+  if (!db) throw new Error('Database not initialized');
+
+  const result = await db.runAsync(
+    'UPDATE media SET thumbnail = ? WHERE id = ? AND (thumbnail IS NULL OR thumbnail != ?)',
+    [thumbnailUri, mediaId, thumbnailUri],
+  );
+  const changed = (result.changes ?? 0) > 0;
+  if (changed) {
+    bumpDiaryDataVersion();
+  }
+  return changed;
 };
 
 export const deleteDiary = async (id: string): Promise<void> => {
@@ -678,6 +741,8 @@ export const deleteDiary = async (id: string): Promise<void> => {
     await db!.runAsync('DELETE FROM drafts WHERE id = ?', [id]);
     await db!.runAsync('DELETE FROM diaries WHERE id = ?', [id]);
   });
+
+  bumpDiaryDataVersion();
 };
 
 export const replaceAllData = async (entries: DiaryEntry[], tags: Tag[]): Promise<void> => {
@@ -719,6 +784,8 @@ export const replaceAllData = async (entries: DiaryEntry[], tags: Tag[]): Promis
       }
     }
   });
+
+  bumpDiaryDataVersion();
 };
 
 export const cleanupUnusedTags = async (): Promise<number> => {

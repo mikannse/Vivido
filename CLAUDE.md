@@ -76,6 +76,10 @@ Custom fonts are loaded in `App.tsx` via expo-font:
 - **LXGWWenKaiLite** - Diary content/body text
 - **SmileySans** - Diary titles
 
+Font loading is non-blocking: while fonts are pending, or after a font-load error, shell/header text and real
+`TimelineCard` / `CarouselCard` text use the system font and switch in place to custom typography once fonts
+load (no reload / scroll reset; errors are logged only).
+
 ## Architecture
 
 ### Navigation Structure
@@ -86,14 +90,18 @@ Custom fonts are loaded in `App.tsx` via expo-font:
 - **Discovery** (`DiscoveryScreen`) - 回顾岛: search, filters, heatmap, word cloud
 
 ### App Entry & Error Handling (`App.tsx`)
-- On mount, loads 3 custom fonts via `expo-font`, then calls `initDatabase()` from `database.ts`
-- Both font loading and DB init must complete before the main UI renders (loading screen shown)
-- If `initDatabase()` fails, an error screen with a "重新尝试" retry button is shown
+- Native cold start renders the navigation shell immediately — there is no full-screen 「加载中...」 gate.
+  `AppStartupProvider` / `useAppStartup()` exposes `{ databaseReady, startupError, retryDatabase, fontsLoaded, fontsFailed }` to Home.
+- On mount, `useFonts` (3 custom fonts) and `initDatabase()` start in parallel and independently; neither gates the navigation shell.
+- `HomeScreen` shows `HomeSkeleton` in the list area while the DB is not ready or the initial diary page is still pending; once `databaseReady` flips true the first list load triggers exactly once and content fills in place (no remount / scroll reset).
+- While fonts are pending, or after a font-load failure, Home shell text and real `TimelineCard` / `CarouselCard` text use the system font; custom typography switches in place once fonts load. Font errors are logged only — they never block content and are not timed out.
+- If `initDatabase()` fails or the DB init exceeds the 8 s timeout, a 「无法打开日记」 overlay with a 「重新尝试」 button is shown on top of the still-mounted navigation shell. Retry starts a fresh init attempt (`src/hooks/useStartupDatabase.ts`), ignores stale results, and clears the error in place on success. Only DB init is timed out — font loading is not.
+- E03.3 idle maintenance is wired via `useIdleDatabaseMaintenance(databaseReady && !isWeb)`: scheduled after DB-ready + a render, independent of font state, and run once when idle.
 - An `ErrorBoundary` class component wraps the entire navigation tree to catch render errors gracefully
-- Web platform shows a "Web 版本暂不可用" screen instead of the app
+- Web platform shows a "Web 版本暂不可用" screen instead of the app (no DB init, no navigation shell)
 
 ### Data Flow
-1. `App.tsx` initializes database on mount, then renders navigation
+1. `App.tsx` mounts the navigation shell immediately and starts `initDatabase()` in parallel with font loading; Home waits for the startup context's `databaseReady` before its first diary query (`useStartupDatabase` / `AppStartupContext`)
 2. All database operations go through `src/services/database.ts`
 3. Media files are copied to `FileSystem.documentDirectory + 'media/'` via `src/services/storage.ts`
 4. Backup export uses `src/services/backup.ts` to create JSON and share via `expo-sharing`

@@ -4,20 +4,23 @@ import {
   Text,
   StyleSheet,
   TextInput,
+  FlatList,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
   Modal,
 } from 'react-native';
+import type { ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList, MonthFilter } from '../types';
+import { RootStackParamList, MonthFilter, DiaryEntry } from '../types';
 import { useDiscovery } from '../hooks/useDiscovery';
 import { FilterChips } from '../components/FilterChips';
 import { TagChip } from '../components/TagChip';
 import { WordCloud } from '../components/WordCloud';
 import { EmptyDiscovery } from '../components/EmptyDiscovery';
+import { DiscoveryRow } from '../components/DiscoveryRow';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Discovery'>;
 
@@ -42,6 +45,16 @@ const MONTHS = [
   '12月',
 ];
 
+// 长列表按需渲染：首屏只画前 10 行，滚动时按 10 行一批补齐；窗口只保留视口上下各 2 屏。
+// 不改变数据集本身（仍是一次查询返回的全部结果，没有分页）。
+const INITIAL_ROWS_TO_RENDER = 10;
+const ROWS_PER_BATCH = 10;
+const LIST_WINDOW_SIZE = 5;
+
+const keyExtractor = (item: DiaryEntry) => item.id;
+
+const RowSeparator = () => <View style={styles.rowSeparator} />;
+
 export const DiscoveryScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const [showSearch, setShowSearch] = useState(false);
@@ -65,16 +78,18 @@ export const DiscoveryScreen: React.FC = () => {
     setMonthFilter,
     clearFilters,
     refresh,
+    handleFocus,
   } = useDiscovery();
 
   const [tempYear, setTempYear] = useState(new Date().getFullYear());
   const [tempMonth, setTempMonth] = useState(new Date().getMonth() + 1);
 
-  // Refresh data when screen comes into focus (e.g., after deleting a tag in Editor)
+  // 回到回顾岛（含首次进入）：重拉标签、结果，并按「数据版本 + 自然日」检查词频缓存。
+  // handleFocus 是稳定回调，筛选变化不会重跑这个 effect（不会重拉标签）。
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      handleFocus();
+    }, [handleFocus]),
   );
 
   const handleBack = () => {
@@ -85,6 +100,23 @@ export const DiscoveryScreen: React.FC = () => {
     setShowSearch(true);
     setSearchQuery(word);
   };
+
+  // 稳定回调：行组件只按 id 回调，避免每次渲染给 memo 行传新的闭包。
+  const handleRowPress = useCallback(
+    (diaryId: string) => {
+      navigation.navigate('Detail', { diaryId });
+    },
+    [navigation],
+  );
+
+  const renderRow = useCallback(
+    ({ item }: ListRenderItemInfo<DiaryEntry>) => (
+      <View style={styles.rowWrapper}>
+        <DiscoveryRow diary={item} onPress={handleRowPress} />
+      </View>
+    ),
+    [handleRowPress],
+  );
 
   const handleMonthFilterPress = () => {
     if (monthFilter) {
@@ -107,11 +139,134 @@ export const DiscoveryScreen: React.FC = () => {
     timeFilter !== 'all' ||
     Boolean(selectedDate) ||
     Boolean(monthFilter);
-  const wordCloudTitle = hasActiveFilters ? '筛选结果关键词' : '近 30 天关键词';
 
   const formatMonthFilter = (filter: MonthFilter) => {
     return `${filter.year}年${filter.month}月`;
   };
+
+  // 除搜索栏外，原来在结果之前的所有内容都随列表滚动：作为 FlatList 的 header。
+  // header 用元素（而不是内联函数组件）传给 FlatList，避免每次渲染换组件类型导致重建。
+  const listHeader = (
+    <>
+      <FilterChips selected={timeFilter} onSelect={setTimeFilter} />
+
+      <View style={styles.monthPickerRow}>
+        <TouchableOpacity
+          style={[styles.monthPickerButton, monthFilter && styles.monthPickerButtonActive]}
+          onPress={handleMonthFilterPress}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.monthPickerText, monthFilter && styles.monthPickerTextActive]}>
+            {monthFilter ? formatMonthFilter(monthFilter) : '选择月份'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {hasActiveFilters && (
+        <View style={styles.activeFilters}>
+          <View style={styles.filterSummary}>
+            {selectedDate ? (
+              <TouchableOpacity
+                style={styles.filterPill}
+                onPress={() => selectDate(null)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.filterPillText}>日期: {selectedDate}</Text>
+                <Text style={styles.filterPillClose}>×</Text>
+              </TouchableOpacity>
+            ) : null}
+            {monthFilter ? (
+              <TouchableOpacity
+                style={styles.filterPill}
+                onPress={handleMonthFilterPress}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.filterPillText}>月份: {formatMonthFilter(monthFilter)}</Text>
+                <Text style={styles.filterPillClose}>×</Text>
+              </TouchableOpacity>
+            ) : null}
+            {timeFilter !== 'all' ? (
+              <TouchableOpacity
+                style={styles.filterPill}
+                onPress={() => setTimeFilter('all')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.filterPillText}>时间: {TIME_FILTER_LABELS[timeFilter]}</Text>
+                <Text style={styles.filterPillClose}>×</Text>
+              </TouchableOpacity>
+            ) : null}
+            {searchQuery.trim() ? (
+              <TouchableOpacity
+                style={styles.filterPill}
+                onPress={() => setSearchQuery('')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.filterPillText}>关键词: {searchQuery.trim()}</Text>
+                <Text style={styles.filterPillClose}>×</Text>
+              </TouchableOpacity>
+            ) : null}
+            {selectedTags.length > 0 ? (
+              <TouchableOpacity
+                style={styles.filterPill}
+                onPress={() => clearTags()}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.filterPillText}>
+                  标签:{' '}
+                  {selectedTags.map((tagId) => tags.find((t) => t.id === tagId)?.name).join(', ')}
+                </Text>
+                <Text style={styles.filterPillClose}>×</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <TouchableOpacity onPress={clearFilters} activeOpacity={0.7}>
+            <Text style={styles.clearFiltersText}>清空筛选</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {error ? (
+        <View style={styles.errorCard}>
+          <Text style={styles.errorText}>回顾岛数据加载失败</Text>
+          <TouchableOpacity onPress={refresh} activeOpacity={0.7}>
+            <Text style={styles.retryText}>重试</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {tags.length > 0 && (
+        <View style={styles.tagsSection}>
+          <Text style={styles.sectionTitle}>标签筛选</Text>
+          <Text style={styles.sectionHint}>多选时按“命中任一标签”筛选</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tagsContainer}
+          >
+            {tags.map((tag) => (
+              <TagChip
+                key={tag.id}
+                tag={tag}
+                selected={selectedTags.includes(tag.id)}
+                onPress={() => toggleTag(tag.id)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {wordCloudData.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>近 30 天关键词</Text>
+          <WordCloud data={wordCloudData} onWordPress={handleTagSearch} />
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>日记</Text>
+      </View>
+    </>
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -140,168 +295,29 @@ export const DiscoveryScreen: React.FC = () => {
         </View>
       )}
 
-      <ScrollView
+      <FlatList
+        testID="discovery-list"
         style={styles.content}
+        contentContainerStyle={styles.listContent}
+        data={diaries}
+        keyExtractor={keyExtractor}
+        renderItem={renderRow}
+        ItemSeparatorComponent={RowSeparator}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={
+          <View style={styles.emptyWrapper}>
+            <EmptyDiscovery type={hasActiveFilters ? 'filter' : 'general'} />
+          </View>
+        }
+        ListFooterComponent={<View style={styles.bottomPadding} />}
         refreshControl={
           <RefreshControl refreshing={isLoading} onRefresh={refresh} tintColor="#c47030" />
         }
-      >
-        <FilterChips selected={timeFilter} onSelect={setTimeFilter} />
-
-        <View style={styles.monthPickerRow}>
-          <TouchableOpacity
-            style={[styles.monthPickerButton, monthFilter && styles.monthPickerButtonActive]}
-            onPress={handleMonthFilterPress}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.monthPickerText, monthFilter && styles.monthPickerTextActive]}>
-              {monthFilter ? formatMonthFilter(monthFilter) : '选择月份'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {hasActiveFilters && (
-          <View style={styles.activeFilters}>
-            <View style={styles.filterSummary}>
-              {selectedDate ? (
-                <TouchableOpacity
-                  style={styles.filterPill}
-                  onPress={() => selectDate(null)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.filterPillText}>日期: {selectedDate}</Text>
-                  <Text style={styles.filterPillClose}>×</Text>
-                </TouchableOpacity>
-              ) : null}
-              {monthFilter ? (
-                <TouchableOpacity
-                  style={styles.filterPill}
-                  onPress={handleMonthFilterPress}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.filterPillText}>月份: {formatMonthFilter(monthFilter)}</Text>
-                  <Text style={styles.filterPillClose}>×</Text>
-                </TouchableOpacity>
-              ) : null}
-              {timeFilter !== 'all' ? (
-                <TouchableOpacity
-                  style={styles.filterPill}
-                  onPress={() => setTimeFilter('all')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.filterPillText}>时间: {TIME_FILTER_LABELS[timeFilter]}</Text>
-                  <Text style={styles.filterPillClose}>×</Text>
-                </TouchableOpacity>
-              ) : null}
-              {searchQuery.trim() ? (
-                <TouchableOpacity
-                  style={styles.filterPill}
-                  onPress={() => setSearchQuery('')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.filterPillText}>关键词: {searchQuery.trim()}</Text>
-                  <Text style={styles.filterPillClose}>×</Text>
-                </TouchableOpacity>
-              ) : null}
-              {selectedTags.length > 0 ? (
-                <TouchableOpacity
-                  style={styles.filterPill}
-                  onPress={() => clearTags()}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.filterPillText}>
-                    标签:{' '}
-                    {selectedTags.map((tagId) => tags.find((t) => t.id === tagId)?.name).join(', ')}
-                  </Text>
-                  <Text style={styles.filterPillClose}>×</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-            <TouchableOpacity onPress={clearFilters} activeOpacity={0.7}>
-              <Text style={styles.clearFiltersText}>清空筛选</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {error ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>回顾岛数据加载失败</Text>
-            <TouchableOpacity onPress={refresh} activeOpacity={0.7}>
-              <Text style={styles.retryText}>重试</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-
-        {tags.length > 0 && (
-          <View style={styles.tagsSection}>
-            <Text style={styles.sectionTitle}>标签筛选</Text>
-            <Text style={styles.sectionHint}>多选时按“命中任一标签”筛选</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.tagsContainer}
-            >
-              {tags.map((tag) => (
-                <TagChip
-                  key={tag.id}
-                  tag={tag}
-                  selected={selectedTags.includes(tag.id)}
-                  onPress={() => toggleTag(tag.id)}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {wordCloudData.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>本月关键词</Text>
-            <Text style={styles.hiddenText}>{wordCloudTitle}</Text>
-            <Text style={styles.sectionHint}>{wordCloudTitle}</Text>
-            <WordCloud data={wordCloudData} onWordPress={handleTagSearch} />
-          </View>
-        )}
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>日记</Text>
-          {diaries.length === 0 ? (
-            <EmptyDiscovery type={hasActiveFilters ? 'filter' : 'general'} />
-          ) : (
-            <View style={styles.diaryList}>
-              {diaries.map((diary) => (
-                <TouchableOpacity
-                  key={diary.id}
-                  style={styles.diaryItem}
-                  onPress={() => navigation.navigate('Detail', { diaryId: diary.id })}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.diaryTitle} numberOfLines={1}>
-                    {diary.title}
-                  </Text>
-                  <Text style={styles.diaryDate}>
-                    {new Date(diary.createdAt).toLocaleDateString('zh-CN')}
-                  </Text>
-                  <Text style={styles.diaryPreview} numberOfLines={2}>
-                    {diary.content}
-                  </Text>
-                  {diary.tags.length > 0 && (
-                    <View style={styles.diaryTags}>
-                      {diary.tags.slice(0, 3).map((tag) => (
-                        <View
-                          key={tag.id}
-                          style={[styles.tagDot, { backgroundColor: tag.color }]}
-                        />
-                      ))}
-                    </View>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
-
-        <View style={styles.bottomPadding} />
-      </ScrollView>
+        initialNumToRender={INITIAL_ROWS_TO_RENDER}
+        maxToRenderPerBatch={ROWS_PER_BATCH}
+        windowSize={LIST_WINDOW_SIZE}
+        keyboardShouldPersistTaps="handled"
+      />
 
       <Modal
         visible={showMonthPicker}
@@ -401,6 +417,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
+  listContent: {
+    flexGrow: 1,
+  },
   activeFilters: {
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -481,48 +500,18 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingHorizontal: 4,
   },
-  hiddenText: {
-    display: 'none',
-  },
   section: {
     paddingHorizontal: 16,
     paddingTop: 20,
   },
-  diaryList: {
-    gap: 12,
+  rowWrapper: {
+    paddingHorizontal: 16,
   },
-  diaryItem: {
-    backgroundColor: '#fdfcfb',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(210, 195, 175, 0.4)',
+  rowSeparator: {
+    height: 12,
   },
-  diaryTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#3d2c1e',
-    marginBottom: 4,
-  },
-  diaryDate: {
-    fontSize: 12,
-    color: '#a89080',
-    marginBottom: 8,
-  },
-  diaryPreview: {
-    fontSize: 14,
-    color: '#827066',
-    lineHeight: 20,
-  },
-  diaryTags: {
-    flexDirection: 'row',
-    marginTop: 8,
-    gap: 6,
-  },
-  tagDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  emptyWrapper: {
+    paddingHorizontal: 16,
   },
   bottomPadding: {
     height: 40,

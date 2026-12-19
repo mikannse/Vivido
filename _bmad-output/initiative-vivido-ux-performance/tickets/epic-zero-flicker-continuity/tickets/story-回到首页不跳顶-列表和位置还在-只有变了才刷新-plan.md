@@ -3,14 +3,14 @@ title: '回到首页不跳顶：列表和位置还在，只有变了才刷新'
 type: feature
 ticket: 1
 created: '2026-12-19'
-status: in-review
+status: built
 baseline_revision: '9274c03315de30ddec950a181d73cb1c06d4c403'
 route: full
 route_source: auto
 risk: medium
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - src/screens/HomeScreen.tsx
@@ -76,32 +76,43 @@ context:
 
 ## Implementation Notes
 
-Implemented 2026-12-19 on the working tree (baseline `9274c03`). Touched: `src/services/database.ts` (data version only), `src/screens/HomeScreen.tsx`, `tests/database-data-version.test.ts` (new), `tests/home-continuity.test.tsx` (new), this plan.
+Implemented 2026-12-19 on the working tree (baseline `9274c03`). Touched: `src/services/database.ts` (data-version additions only; E03.2 later changed `getDiariesPaginated` in the same file), `src/screens/HomeScreen.tsx`, `tests/database-data-version.test.ts` (new), `tests/home-continuity.test.tsx` (new), `tests/home-render-count.test.tsx` (new), this plan. Review round 2 (same day) patched superseded-loadMore ownership, mixed-snapshot appends, layout-dirty coverage, scroll-restore timing, OKR-2 re-render counts and final INV-6 evidence.
 
 ### Changes
 
 - **Diary data version (`src/services/database.ts`).** A module-level, non-persisted `diaryDataVersion` starts at 0 per JS session. `getDiaryDataVersion()` is exported; a private `bumpDiaryDataVersion()` runs only after the `withTransactionAsync` of `createDiary`, `updateDiary`, `deleteDiary` and `replaceAllData` has resolved (success). A rejected transaction never bumps; `saveDraft` / `deleteDraft` never bump; `initDatabase` / `getAllDiaries` / tag helpers do not bump. `replaceAllData` remains the only backup-import write (`src/services/backup.ts:524`). No schema, migration or persisted-version change.
-- **Home focus sync (`src/screens/HomeScreen.tsx`).** Removed `CACHE_TTL_MS` / `lastLoadTimeRef` / `diariesRef`. `useFocusEffect` now depends only on a stable `syncListOnFocus` (no `layout`): if no successful page-0 load yet → load page 0; else read `getDiaryDataVersion()`; equal to `lastLoadedVersionRef` → return (zero queries, zero scroll calls); different → reload pages `0..currentPageRef.current` sequentially, stop on the first short page, and only apply the complete batch (replace `diaries`, recompute `currentPageRef` / `hasMore`, set `lastLoadedVersionRef` to the version captured before the first await). A write landing during the fetch therefore leaves the baseline stale and the next focus reloads once more.
+- **Home focus sync (`src/screens/HomeScreen.tsx`).** Removed `CACHE_TTL_MS` / `lastLoadTimeRef` / `diariesRef`. `useFocusEffect` depends only on a stable `syncListOnFocus` (no `layout`): if no successful page-0 load yet → load page 0; else read `getDiaryDataVersion()`; equal to `lastLoadedVersionRef` → return (zero queries, zero scroll calls); different → reload pages `0..currentPageRef.current` sequentially, stop on the first short page, and only apply the complete batch (replace `diaries`, recompute `currentPageRef` / `hasMore`, set `lastLoadedVersionRef` to the version captured before the first await). A write landing during the fetch leaves the baseline stale, so the next focus reloads once more.
 - **Failure handling.** Any page failure in a dirty reload discards the partial batch and leaves the old list, page index, `hasMore` and baseline version untouched → next focus (or pull) retries. Initial-load failure leaves the empty list and blocks `loadMore` (`lastLoadedVersionRef === null`), so page 1 is never fetched before page 0 succeeds.
-- **Scroll preservation.** `scrollYRef` still tracks timeline `onScroll`; the existing `pref.home.scrollY` write on blur stays (the focus-effect cleanup reads the current layout via `layoutRef`). After a dirty reload a single `requestAnimationFrame` restores `scrollToOffset({ offset, animated: false })`; the target is clamped to `max(0, contentHeight - viewportHeight)` when `onLayout` / `onContentSizeChange` measurements exist (otherwise the native scroll view clamps). Unchanged focus and layout toggles never call `scrollToOffset`. The pre-existing persisted-offset restore on the first page-0 load is kept (one rAF, only when the saved offset > 0); pull-to-refresh does not call it.
-- **Request ordering / pagination.** `requestIdRef` makes only the latest list request able to apply state (stale successes and stale failures are ignored; a stale request also cannot clear the loading guard of a newer one). `isLoadingRef` / `loadingMoreRef` guard re-entry; `loadMore` appends with id de-duplication, `hasMore = page.length === PAGE_SIZE`, and advances `currentPageRef` only on success. `loadMore` never advances the page-0 baseline version, so any write before/during an append still forces the next focus to reload all pages. `onRefresh` always queries page 0 (even with an unchanged version), replaces the list and resets `currentPageRef`/`hasMore` on success; on failure old data and old page index stay, and `refreshing` ends (a separate `refreshSeqRef` handles overlapping refreshes).
+- **Scroll restoration timing.** `scrollYRef` still tracks timeline `onScroll`; the existing `pref.home.scrollY` write on blur stays (focus-effect cleanup reads the current layout via `layoutRef`). A reload stores `pendingScrollRestoreRef = { offset, appliedTarget: null, contentSizeSeen: false }` and schedules one rAF. New-content `onContentSizeChange` records the height, marks `contentSizeSeen` and applies the clamped target `min(offset, max(0, contentHeight - viewportHeight))`, then consumes the pending offset; `onLayout` records the viewport and applies/consumes once a content size has been seen. If the rAF fires before the new size arrives it applies a fallback target with the known (possibly old) measurements without consuming; when the new size then arrives and yields a different target, it corrects once (no extra rAF). Pending restore is cleared at the start of `loadFirstPages` / `onRefresh` / `loadMore` and by a `useEffect([layout])` (no cross-layout mapping). Unchanged focus, layout toggles and pull-to-refresh never call `scrollToOffset`. The pre-existing persisted-offset restore on the first page-0 load is kept (one rAF, only when saved offset > 0).
+- **Request ordering / pagination.** `requestIdRef` makes only the latest list request able to apply state (stale successes and stale failures are ignored; a stale request also cannot clear the loading guard of a newer one). `loadMoreRequestIdRef` owns the append spinner: `loadFirstPages` / `onRefresh` call `clearPendingLoadMore()` at start (null the token, `loadingMoreRef=false`, `setLoadingMore(false)`), so a superseded append cannot keep the footer spinner or block a post-refresh page 1; `loadMore`'s `finally` clears `loadingMoreRef` / `setLoadingMore(false)` only when it still owns the token. `loadMore` also requires `getDiaryDataVersion() === lastLoadedVersionRef.current` (plus `hasMore`/`hasMoreRef`/loading guards and `lastLoadedVersionRef !== null`): after a failed reload/refresh on a changed version an append would mix snapshots and is blocked until a focus/refresh reload succeeds. `loadMore` appends with id de-duplication, `hasMore = page.length === PAGE_SIZE`, advances `currentPageRef` only on success, and never advances the page-0 baseline version. `onRefresh` always queries page 0 (even with an unchanged version), replaces the list and resets `currentPageRef`/`hasMore` on success; on failure old data and old page index stay, and `refreshing` ends (a separate `refreshSeqRef` handles overlapping refreshes).
 - **Layout switch.** `toggleLayout` only calls `setLayout`; `layout` is read through `layoutRef` in the focus cleanup, so the focus callback keeps its identity and switching layout never re-runs the focus effect. Both FlatLists still read the same `diaries` state, so all loaded pages stay.
-- **Tests.** `tests/database-data-version.test.ts` (7 tests): `node:sqlite` in-memory harness running the real `database.ts` SQL (same pattern as `evidence/baseline.measure.test.ts.txt`), only `expo-sqlite` mocked — fresh session = 0, `initDatabase` no bump + legacy row readable, create/update/delete/replaceAllData each +1 and readable, saveDraft/deleteDraft no bump, failed create/update/delete/replace no bump. `tests/home-continuity.test.tsx` (16 tests): real HomeScreen (real `usePreference`, FlatList), mocked navigation/DB/preferences/safe-area/heavy cards, a deterministic rAF queue and deferred promises — covers no-change focus (queries stay at initial 1 + load-more 1 = 2 total; 0 scroll calls; 40 items/ids), dirty reload (reloads pages 0..1 = 2 calls; replaced content incl. new/edited title; 1 rAF then exactly one `scrollToOffset({offset:640, animated:false})`; next load-more offset 40), failed reload and mid-reload failure (old 40 kept, retried next focus), short-page stop + clamp (900 → 0 when content is shorter; `hasMore=false` stops further queries), pull-to-refresh success (always queries even when version unchanged; replaces with 20; resets pagination to offset 20; `refreshing` true→false) and failure (old 40 kept, page index stays 1, next load-more offset 40; later pull succeeds), load-more append/re-entry/failure-retry/duplicate dedupe/`hasMore` short page, first-load-pending and first-load-failure guards, stale late response after a newer refresh, layout switch both ways (0 queries, 40 items kept, no scroll), data-change focus while in carousel (reloads, no timeline scroll restore), and legacy saved-scroll restore on first load.
+- **Tests.** `tests/database-data-version.test.ts` (7 tests): `node:sqlite` in-memory harness running the real `database.ts` SQL (same pattern as `evidence/baseline.measure.test.ts.txt`), only `expo-sqlite` mocked — fresh session = 0, `initDatabase` no bump + legacy row readable, create/update/delete/replaceAllData each +1 and readable, saveDraft/deleteDraft no bump, failed create/update/delete/replace no bump. (`page.total` assertion removed 16:26 after E03.2 removed `total` from `getDiariesPaginated`.) `tests/home-continuity.test.tsx` (23 tests): real HomeScreen (real `usePreference`, FlatList), mocked navigation/DB/preferences/safe-area/heavy cards, a deterministic rAF queue and deferred promises — 16 first-round tests plus 7 review-round tests (see below). `tests/home-render-count.test.tsx` (3 tests): registry-focus mock + `React.Profiler` commit count for unchanged focus / layout switch / dirty reload (see Measurement notes).
 
-### Evidence (2026-12-19)
+### Review round 2 fixes (2026-12-19)
 
-- `npx jest tests/home-continuity.test.tsx --runInBand` → 1 suite, 16 tests passed.
+1. **Superseded loadMore spinner/guard.** Added `loadMoreRequestIdRef` + `clearPendingLoadMore()` (called at the start of `loadFirstPages` and `onRefresh`). New tests: `下拉刷新取代进行中的 loadMore…` (spinner off while refresh pending, page 1 loads after refresh without waiting for the stale request, stale settlement does not clear the newer append spinner, double end-reached still blocked by the new append guard) and `数据变更重载取代进行中的 loadMore…` (spinner off during the pending reload, reloaded list can continue at page 1, old page-1 response is not appended).
+2. **Mixed-snapshot loadMore.** `loadMore` now requires the current `getDiaryDataVersion()` to equal `lastLoadedVersionRef.current`. New tests: `数据版本变了但重载失败：后续触底不追加…` and `数据版本变了但下拉刷新失败：后续触底同样不追加…` (0 append query while mismatched; after reload/refresh success the next append asks offset 40 / 20). The existing consistent-version refresh-failure test still proves page 2 can continue safely when the version is unchanged.
+3. **Layout-switch test gap.** New test `数据版本已变时切布局不会重跑 focus 同步…`: with a dirty version, timeline→carousel→timeline must issue 0 queries and keep 40 old rows; the following focus reloads pages 0..1, replaces content, keeps 40 rows and restores 640 once. A callback re-run caused by `layout` state would query on toggle under the tick-based focus mock. The render-count test repeats the same sequence with commit counts (each toggle = 1 commit).
+4. **Scroll clamp/restore timing.** Implemented the pending-offset state machine described under "Scroll restoration timing". The existing clamp test now asserts the new content-size event applies the clamped offset (900→0) before the rAF and the rAF does not duplicate it. New test `rAF 先以旧尺寸兜底、新内容尺寸随后才到…` asserts the fallback scroll (900 with the old 4000 height) followed by one corrected scroll (0 with the new 300 height), and no further scrolls on later frames/events. New test `数据变更重载待恢复滚动时切布局…` asserts a layout toggle before the frame invalidates the pending offset (no scroll). Unchanged focus / layout / refresh still assert 0 `scrollToOffset` calls.
+5. **OKR-2 re-render counts.** Added `tests/home-render-count.test.tsx` (Profiler commit counts) and ran a throwaway baseline harness built from `git show 9274c03:src/screens/HomeScreen.tsx`; see Measurement notes for exact method and numbers.
+6. **INV-6 evidence.** Re-ran after E01/E02.2/E03.1/E03.2 settled; see Evidence below. Old concurrent-failure/lint caveats are superseded.
+
+### Evidence (2026-12-19, review round 2)
+
+- `npx jest tests/home-continuity.test.tsx --runInBand` → 1 suite, 23 tests passed.
+- `npx jest tests/home-render-count.test.tsx --runInBand` → 1 suite, 3 tests passed.
 - `npx jest tests/database-data-version.test.ts --runInBand` → 1 suite, 7 tests passed.
 - `npm run typecheck` → exit 0.
-- `npm test -- --ci` → 13 suites / 153 tests passed at 16:03 (includes both new suites; 11 suites / 130 tests were green before the change).
-- **Concurrent-work caveat (16:10 re-run).** After another agent's in-progress edit to `src/screens/DetailScreen.tsx` (16:04, E02.2 in-progress; not touched by this story) the same command reports 1 failed suite / 6 failed tests in `tests/detail-continuity.test.tsx` (`detail-error-view` vs `detail-first-error`, changed switch-error behavior). `tests/home-continuity.test.tsx`, `tests/database-data-version.test.ts` and the other 10 suites still pass (147 passed / 153). My files were unchanged since the 16:03 green run; re-run the full suite after E02.2 settles.
-- `npx eslint src/screens/HomeScreen.tsx src/services/database.ts tests/home-continuity.test.tsx tests/database-data-version.test.ts --max-warnings=0` → exit 0.
+- `npm test -- --ci` → 17 suites / 222 tests passed at 16:32 (includes 23 home-continuity + 3 home-render-count + 7 database-data-version = 33 E02.1 tests; the full suite also passed 6 consecutive runs 16:30–16:31 after the final render-count test fix).
+- `npx eslint src/screens/HomeScreen.tsx tests/home-continuity.test.tsx tests/home-render-count.test.tsx tests/database-data-version.test.ts --max-warnings=0` → exit 0.
 - `npx eslint src tests --max-warnings=0` → exit 0.
-- `npx prettier --check src/screens/HomeScreen.tsx src/services/database.ts tests/home-continuity.test.tsx tests/database-data-version.test.ts` → pass; `npx prettier --check .` → pass.
-- `npm run lint -- --max-warnings=0` → currently exits 1 on one unrelated warning outside this story's scope: `_bmad-output/initiative-vivido-ux-performance/evidence/token-audit.mjs:72` (`'m' is assigned a value but never used`, created 15:58 by concurrent work). `npx eslint src tests --max-warnings=0` is clean, and all files touched here lint clean.
-- No simulator/device manual walkthrough was run in this session; behaviour is covered by the component + database tests above.
+- `npx prettier --check .` → pass (project-wide).
+- `npm run lint -- --max-warnings=0` → exit 0 (project-wide, after other agents settled).
+- No simulator/device manual walkthrough was run in this session; behaviour is covered by the component + database + render-count tests above.
 
-### Measurement notes (OKR-2, same method: `getDiariesPaginated` call counts from the Home tests)
+### Measurement notes (OKR-2)
+
+**Query counts** — same method as `evidence/baseline-metrics.md`: `getDiariesPaginated` call counts from the Home tests.
 
 | Scenario | Before (baseline `9274c03`, `baseline-metrics.md`) | After (tests in this story) |
 | --- | --- | --- |
@@ -113,18 +124,47 @@ Implemented 2026-12-19 on the working tree (baseline `9274c03`). Touched: `src/s
 | Draft write then focus | (was not distinguished) | `saveDraft`/`deleteDraft` bump 0 → focus stays at 0 queries (database test + unchanged-focus test) |
 | Diary write paths | no revision existed | create/update/delete/replaceAllData each +1 on success, failed writes +0 |
 
+**Re-render counts (React.Profiler commits for the HomeScreen subtree).** Counted via a throwaway harness (removed after recording) with the same mocks/fake DB/rAF queue for both variants: seed 45 diaries → mount → load page 1 (40 rows) → `onScroll` to 640 → reset counters → run the scenario. Focus used a registry `useFocusEffect` mock: the callback runs on mount and on callback-identity change; an external focus event invokes registered callbacks without re-rendering (matches React Navigation's focus-listener behaviour). `commits` = `React.Profiler onRender` invocations for the HomeScreen subtree during the scenario (one per commit, not a per-component function-call count); queries = `getDiariesPaginated` calls; rows = `diaries.length` after the scenario. Baseline component: `git show 9274c03:src/screens/HomeScreen.tsx` → `tests/_okr2-baseline/HomeScreenBaseline.tsx`, only import paths rewritten (`../` → `../../src/`).
+
+| Scenario | Baseline `9274c03` queries / commits / rows | After queries / commits / rows |
+| --- | --- | --- |
+| Unchanged focus | 1 / 1 / 20 | 0 / 0 / 40 |
+| Layout switch timeline→carousel | 1 / 2 / 20 | 0 / 1 / 40 |
+| Dirty reload (new diary prepended, version +1) | 1 / 1 / 20 | 2 / 1 / 40 |
+
+Raw harness log (16:25):
+
+```
+[OKR2-RENDER] unchanged-focus/after: queries=0 commits=0 rows=40
+[OKR2-RENDER] unchanged-focus/baseline: queries=1 commits=1 rows=20
+[OKR2-RENDER] layout-switch/after: queries=0 commits=1 rows=40
+[OKR2-RENDER] layout-switch/baseline: queries=1 commits=2 rows=20
+[OKR2-RENDER] dirty-reload/after: queries=2 commits=1 rows=40
+[OKR2-RENDER] dirty-reload/baseline: queries=1 commits=1 rows=20
+```
+
+Reading: unchanged focus makes **0 Home subtree commits** in this harness (baseline: 1, caused by the reload's `setDiaries`/`setHasMore`), layout switch makes **1 commit** (the `setLayout` state update itself; baseline: 2 = layout commit + reload data commit), and dirty reload makes **1 commit** for the rebuilt 2-page batch (same as baseline's 1 for its 1-page reset, but keeps 40 rows vs 20). The after-side counts are locked by `tests/home-render-count.test.tsx`. That permanent test uses fake timers (so VirtualizedList's 50 ms cell-batching `setTimeout` cannot add a stray commit inside the measured window) plus the deterministic rAF queue; without fake timers the 2nd-toggle commit count was intermittently 2 under full-suite load. The baseline comparison was a single synchronous throwaway run whose per-scenario counts matched these after-only assertions.
+
 ### Residual risk / notes
 
 - **First-load persisted scroll.** Keeping the baseline `pref.home.scrollY` restore means the first page-0 load (only when a saved offset > 0) also does one rAF `scrollToOffset`; unchanged focus, layout toggles and pull-to-refresh do not. This preserves the existing cold-start return-position behaviour; if "only dirty reload restores" is read strictly, drop the `restoreScroll` flag on the first `loadFirstPages(1, ...)` call.
-- **`loadMore` and the baseline revision.** Per request-ordering intent, a successful append does not advance `lastLoadedVersionRef` (only page-0 batch loads set it). A write before/during an append therefore still triggers a full reload on the next focus; the normal no-write path is unchanged.
-- **Layout switches do not map offsets.** Per the story boundary, switching timeline ↔ carousel preserves loaded pages/data but does not translate the timeline's absolute offset to the carousel (and back). A dirty reload while in carousel reloads all loaded pages and skips the timeline scroll restore.
+- **`loadMore` and the baseline revision.** A successful append does not advance `lastLoadedVersionRef` (only page-0 batch loads set it). A write before/during an append therefore still triggers a full reload on the next focus; the normal no-write path is unchanged.
+- **Layout switches do not map offsets.** Per the story boundary, switching timeline ↔ carousel preserves loaded pages/data but does not translate the timeline's absolute offset to the carousel (and back). A pending timeline restore is invalidated on layout change; a dirty reload while in carousel reloads all loaded pages and skips the timeline scroll restore.
+- **Scroll-restore fallback timing.** If the rAF fires before the new content-size event, the list first lands on the fallback target computed from the previous measurements and then makes one corrective clamp when the new size arrives; if the size event arrives first (normal test order) there is exactly one scroll call. After a same-height reload, the pending restore stays armed until the next content-size event (its target equals the already-applied target, so it does not scroll) or is cleared by loadMore / refresh / reload / layout change.
 - **Initial loading state.** No new loading/skeleton UI was added (E04 owns that); the existing empty state/footer/FlatList structure is untouched.
-- **Project-wide lint.** As noted above, the only `npm run lint` failure is the concurrent `token-audit.mjs` evidence file, outside this story's write scope; `src` + `tests` are clean.
-- **Concurrent Detail work.** At 16:04 `src/screens/DetailScreen.tsx` was edited by the in-progress E02.2 agent and now disagrees with its own `tests/detail-continuity.test.tsx`, so the latest full-suite run has 6 failures outside this story. No E02.1 file is involved; re-run the full suite after E02.2 settles.
+- **E03.2 signature change.** `getDiariesPaginated` no longer returns `total` (E03.2, 16:26); E02.1's mocks/tests were updated the same minute and typecheck/tests pass. `src/services/database.ts` also carry E03.2's query changes, not this story's.
 
 ## Plan Change Log
 
 ## Review Triage Log
+
+- **2026-12-19 review pass (quick):** verdict counts — 6 valid (4 medium, 2 low evidence/test), 0 false. All valid findings patched in the implementer session; no deferrals.
+  - `medium / patch` — superseded loadMore left spinner/guard locked and stale finally could clear a newer append. Added loadMore request ownership token and `clearPendingLoadMore()` at reload/refresh start; finally clears only its own token. Tests cover refresh/dirty-reload superseding pending append and stale settlement.
+  - `medium / patch` — failed reload/refresh on a changed revision could append mixed-revision pages. loadMore now also requires `getDiaryDataVersion() === lastLoadedVersionRef.current`; failure-path tests confirm no append until successful reload.
+  - `medium / patch (test)` — layout-switch tests didn't catch a layout focus-dependency because version was unchanged. Added dirty-version toggle test (0 queries/40 old rows kept) then focus reload; also covered in Profiler test.
+  - `medium / patch` — scroll clamp could read stale pre-reload content height. Replaced with pending restore state machine consumed by onContentSizeChange/onLayout with rAF fallback and single correction; tests cover new-size-first and rAF-first order, clamp, and toggle clearing.
+  - `low / patch` — OKR-2 lacked same-method re-render counts. Added permanent Profiler test + throwaway baseline from `git show 9274c03:…HomeScreen` (unchanged focus queries 1→0/commits 1→0/rows 20→40; layout switch 1→0/2→1/20→40; dirty reload 1→2 queries /1→1 commit/20→40). Method/raw log in Implementation Notes.
+  - `low / patch (evidence)` — updated plan to final green evidence (17 suites/222 tests, typecheck/lint/prettier green) after concurrent work settled; plan's earlier failure caveats removed.
 
 ## Design Notes
 

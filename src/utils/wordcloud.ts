@@ -9,6 +9,8 @@
 // - 语气词后缀过滤：以语气词（啥/吗/吧/呢…）结尾的词滤除
 // - 名词后缀权重提升：以常见名词后缀（公司/问题/方法…）结尾的词加权分 ×1.5
 
+import type { WordFrequency } from '../types';
+
 // 语气词 / 助词 / 代词 / 副词 / 介词 / 连词 / 量词等"虚词字符"。
 // 作为分隔符：任一内容块中不含这些字符，块内相邻字才被视为同一个词。
 // 持续发现的常见误切字也逐步并入。
@@ -371,6 +373,36 @@ export interface WordCount {
   raw: number;
   weighted: number;
 }
+
+/** 词云固定展示 Top 20；原始频次下限沿用既有口径（raw >= 1）。 */
+const WORD_CLOUD_TOP_N = 20;
+const WORD_CLOUD_MIN_RAW = 1;
+
+/**
+ * 把词频 Map 映射为词云展示数据（Top 20 + 1–5 级）。
+ * 原始频次（raw）用于计算 level（决定颜色/大小），加权分（weighted）仅用于排序。
+ * 动词前缀/语气词后缀已在 accumulateWordFrequency 层过滤，raw >= 1 即可
+ * （#10 原 MIN_FREQ=2 因加权分混用导致全 level 3）。
+ */
+export const buildWordCloudData = (wordFreq: Map<string, WordCount>): WordFrequency[] => {
+  const sortedWords = Array.from(wordFreq.entries())
+    .filter(([, wc]) => wc.raw >= WORD_CLOUD_MIN_RAW)
+    .sort((a, b) => b[1].weighted - a[1].weighted)
+    .slice(0, WORD_CLOUD_TOP_N);
+
+  const maxRaw = sortedWords.length > 0 ? Math.max(...sortedWords.map(([, wc]) => wc.raw)) : 1;
+
+  return sortedWords.map(([word, wc]) => {
+    const ratio = wc.raw / maxRaw;
+    let level: 1 | 2 | 3 | 4 | 5 = 1;
+    if (ratio > 0.8) level = 5;
+    else if (ratio > 0.6) level = 4;
+    else if (ratio > 0.4) level = 3;
+    else if (ratio > 0.2) level = 2;
+
+    return { word, count: wc.raw, level };
+  });
+};
 
 /**
  * 判断词是否以动词前缀开头 → 极大概是动词短语，应过滤。
