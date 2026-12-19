@@ -1,0 +1,16 @@
+# Entries for epic-writing-trust, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "写作时看得见草稿已存，切走不丢输入"
+description = "编辑器顶部按真实写入结果显示草稿状态，并在 AppState 退后台、键盘收起、离开页面时把最新内容兜底写入草稿。回来时，最后写的那句还在。"
+verify = "新建日记输入两行 → 按返回 → 选「存草稿退出」→ 再进编辑器恢复草稿，两行都在；顶部显示「草稿已存 HH:mm」。切后台、收键盘各做一次，回来恢复的草稿都是最新内容。"
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-6"]
+context = ["src/screens/EditorScreen.tsx", "src/services/database.ts"]
+after = []
+hitl = false
+risk = "low"
+refine = true
