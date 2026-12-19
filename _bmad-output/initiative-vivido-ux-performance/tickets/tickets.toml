@@ -1,0 +1,77 @@
+# Epic breakdown for initiative-vivido-ux-performance, in build order.
+# One capability = one epic. Epics are thin until refined.
+
+[[epic]]
+id = 1
+slug = "epic-writing-trust"
+title = "写作信任：草稿已存，切走不丢"
+description = "编辑器显示真实的草稿保存状态，并在 AppState 退后台、键盘收起和离开页面时兜底落盘，让用户不必担心最后一句话没存下来。"
+covers = ["CAP-1"]
+okrs = ["OKR-1"]
+
+[[epic]]
+id = 2
+slug = "epic-zero-flicker-continuity"
+title = "零闪烁的连续性"
+description = "回首页保留已加载的列表与滚动位置，切换布局不重新加载，详情页加载时保留上一帧，用户不再被跳回顶部或整屏闪白。"
+covers = ["CAP-2"]
+okrs = ["OKR-2"]
+
+[[epic]]
+id = 3
+slug = "epic-discovery-query-cache"
+title = "回顾岛查询与缓存"
+description = "回顾岛筛选变化时保留旧结果，词频按数据版本缓存，标签不随筛选重拉，去掉无用 COUNT 与热路径上的启动检查，让每次筛选更快。"
+covers = ["CAP-3"]
+okrs = ["OKR-3"]
+
+[[epic]]
+id = 4
+slug = "epic-fast-start"
+title = "冷启动先见界面"
+description = "冷启动先渲染导航壳与首页骨架，字体与数据库并行就绪后填入；失败时有超时与重试，不再整屏停在「加载中...」。"
+covers = ["CAP-4"]
+okrs = ["OKR-4"]
+after = [
+  { epic = 3, needs = "启动重检查移出后的 initDatabase / 启动路径" },
+  { epic = 2, needs = "首页列表的加载状态与结构（用于启动骨架）" },
+]
+
+[[epic]]
+id = 5
+slug = "epic-list-and-posters"
+title = "列表与封面流畅"
+description = "回顾岛列表按需渲染、列表项缓存，视频封面只生成一次并持久化复用，让滚动和回看不卡、不重复解码。"
+covers = ["CAP-5"]
+okrs = ["OKR-5"]
+after = [
+  { epic = 3, needs = "useDiscovery 的查询与词频缓存接口" },
+  { epic = 2, needs = "详情页与卡片的上一帧渲染约定" },
+]
+
+[[epic]]
+id = 6
+slug = "epic-visual-tokens"
+title = "统一视觉基础"
+description = "颜色、字号、间距、圆角、阴影统一为 token，首页的字符图标换成统一图标，让界面回到一套一致的视觉语言。"
+covers = ["CAP-6"]
+okrs = ["OKR-6"]
+after = [
+  { epic = 1, needs = "编辑器最终页面结构" },
+  { epic = 2, needs = "首页与详情最终页面结构" },
+  { epic = 3, needs = "回顾岛最终页面结构（含词云标题修正）" },
+  { epic = 4, needs = "启动壳与首页骨架最终结构" },
+  { epic = 5, needs = "回顾岛列表与卡片最终结构" },
+]
+
+[[epic]]
+id = 7
+slug = "epic-on-this-day"
+title = "那年今日"
+description = "首页只在有旧日记的日子用本地数据显示一张安静的「那年今日」纸条，点开能看，不推送、不打卡、不联网。"
+covers = ["CAP-7"]
+okrs = ["OKR-7"]
+after = [
+  { epic = 2, needs = "首页列表结构与刷新机制" },
+  { epic = 6, needs = "首页 token 与统一图标组件" },
+]
