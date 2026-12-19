@@ -82,7 +82,7 @@ risk: medium
 - Decision 2026-12-19: 热路径第三批，用户确认纳入本轮范围。
 - Decision 2026-12-19: after E03 与 E02：共享 useDiscovery 查询缓存与详情/卡片渲染。
 - Decision 2026-12-19: 切片为 2 个 story：S1 回顾岛长列表按需渲染（E05-REQ-01…05）、S2 视频封面持久化（E05-REQ-06…12，含 11/12 边界补充）。
-- Decision 2026-12-20: 树校验修正依赖：S1 after epic-discovery-query-cache；S2 after epic-discovery-query-cache 与 epic-zero-flicker-continuity（共享 DetailScreen / database.ts）。S1 与 S2 改的文件不重叠，互不依赖。
+- Decision 2026-12-19: 树校验修正依赖：S1 after epic-discovery-query-cache；S2 after epic-discovery-query-cache 与 epic-zero-flicker-continuity（共享 DetailScreen / database.ts）。S1 与 S2 改的文件不重叠，互不依赖。
 - Decision 2026-12-19: 本 epic 不单独写 epic PRD：范围/边界已定，个人项目 hobby stakes。
-- Decision 2026-12-20: 校验补充 E05-REQ-11（移除/弃写时删临时海报）与 E05-REQ-12（并发首次显示只生成一次），S2 覆盖扩至 06…12。
-- Decision 2026-12-20: 「首见生成」只发生在卡片与详情（原本开启 enableGeneratedThumbnail 的位置）；MediaViewer 与 MediaPicker 只消费已存封面。
+- Decision 2026-12-19: 校验补充 E05-REQ-11（移除/弃写时删临时海报）与 E05-REQ-12（并发首次显示只生成一次），S2 覆盖扩至 06…12。
+- Decision 2026-12-19: 「首见生成」只发生在卡片与详情（原本开启 enableGeneratedThumbnail 的位置）；MediaViewer 与 MediaPicker 只消费已存封面。

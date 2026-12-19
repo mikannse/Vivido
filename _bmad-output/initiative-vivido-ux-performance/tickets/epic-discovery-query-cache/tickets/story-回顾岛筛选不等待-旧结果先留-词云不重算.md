@@ -73,4 +73,4 @@ Verify: 在回顾岛改一个标签筛选：旧结果先不动，新结果到了
 - Decision 2026-12-19: 「数据版本」以日记内容 / 存在性变化为准（新建、编辑、删除、导入）；只阅读或改筛选不触发重算。
 - Decision 2026-12-19: 近 30 天窗口跨过零点后，词云缓存要能反映新窗口（不能因为缓存而永远冻结在旧窗口）。
 - Decision 2026-12-19: 个人项目 hobby stakes，未另开 UX 设计文档；界面细节按头脑风暴与讨论口径执行。
-- Decision 2026-12-20: 树校验补充：本 story 依赖 E02 的首页刷新/共享 `database.ts` 改动先落定（after epic-zero-flicker-continuity）。
+- Decision 2026-12-19: 树校验补充：本 story 依赖 E02 的首页刷新/共享 `database.ts` 改动先落定（after epic-zero-flicker-continuity）。

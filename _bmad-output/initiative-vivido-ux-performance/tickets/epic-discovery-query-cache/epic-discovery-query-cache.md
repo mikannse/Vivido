@@ -89,8 +89,8 @@ risk: medium
 - Decision 2026-12-19: 切片为 3 个 story：S1 回顾岛查询与词频缓存（E03-REQ-01…08）、S2 分页查询瘦身（E03-REQ-09…11）、S3 启动维护移出热路径（E03-REQ-12…16）。
 - Decision 2026-12-19: 三个 story 都碰 `src/services/database.ts`，按 S1 → S2 → S3 串行（S2 after 1，S3 after 2）。
 - Decision 2026-12-19: 本 epic 不单独写 epic PRD：范围/边界已定，个人项目 hobby stakes。
-- Decision 2026-12-20: 树校验更正：REQ-13 只约束 `runIntegrityCheck` 的四条孤儿 DELETE；`ensureDraftTable` 为旧库一次性 FK 迁移时的 DELETE 属于必要迁移，豁免。
-- Decision 2026-12-20: 树校验补充：因共享 `database.ts`，E03 after E02（E02 已 after E01）。
-- Note 2026-12-20: 「旧结果先留」在现状里已成立（diaries 不提前清空），本轮作为回归守护；OKR-3 的前后差值只记词频重算次数与筛选→结果延迟等新增变化。
-- Note 2026-12-20: 实现提示：`DiscoveryScreen.useFocusEffect(refresh)` 的 refresh 依赖全部筛选条件，直接把标签加载放这里会在筛选时重拉；需把「聚焦时刷新标签」与「筛选时取数」拆开。
-- Decision 2026-12-20: 用户确认（E04 细化时）：E03-REQ-14 的时机由「首帧后」改为「数据库就绪并完成一次渲染后」，配合先出壳的启动流程；E03 其余不变。
+- Decision 2026-12-19: 树校验更正：REQ-13 只约束 `runIntegrityCheck` 的四条孤儿 DELETE；`ensureDraftTable` 为旧库一次性 FK 迁移时的 DELETE 属于必要迁移，豁免。
+- Decision 2026-12-19: 树校验补充：因共享 `database.ts`，E03 after E02（E02 已 after E01）。
+- Note 2026-12-19: 「旧结果先留」在现状里已成立（diaries 不提前清空），本轮作为回归守护；OKR-3 的前后差值只记词频重算次数与筛选→结果延迟等新增变化。
+- Note 2026-12-19: 实现提示：`DiscoveryScreen.useFocusEffect(refresh)` 的 refresh 依赖全部筛选条件，直接把标签加载放这里会在筛选时重拉；需把「聚焦时刷新标签」与「筛选时取数」拆开。
+- Decision 2026-12-19: 用户确认（E04 细化时）：E03-REQ-14 的时机由「首帧后」改为「数据库就绪并完成一次渲染后」，配合先出壳的启动流程；E03 其余不变。

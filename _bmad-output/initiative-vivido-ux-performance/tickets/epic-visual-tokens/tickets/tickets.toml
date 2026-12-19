@@ -1,0 +1,31 @@
+# Entries for epic-visual-tokens, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "视觉基础落地：全应用共用一套设计值"
+description = "在 src/theme 建立颜色、字体、间距、圆角、阴影五类共享 token，并让全应用的页面与组件样式改用这套值；布局、文案与交互保持不变。"
+verify = "查看 src/theme：五类 token 都有导出；App.tsx + src/screens + src/components 内非零硬编码的颜色 / 字号 / 间距 / 圆角 / 阴影字面量清零（src/theme 除外；数据驱动的 tag.color 与 DB 默认值除外）；各屏幕与共用组件截图对比，布局、文案、交互不变。"
+covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06", "E06-REQ-07"]
+okrs = ["OKR-6"]
+invariants = ["INV-6"]
+context = ["src/theme/index.ts", "App.tsx", "src/screens/HomeScreen.tsx", "src/screens/DetailScreen.tsx", "src/screens/DiscoveryScreen.tsx", "src/screens/EditorScreen.tsx", "src/screens/SettingsScreen.tsx", "src/screens/SharePreviewScreen.tsx", "src/components/AudioPlayer.tsx", "src/components/AudioRecorder.tsx", "src/components/Branding.tsx", "src/components/CarouselCard.tsx", "src/components/DatePickerModal.tsx", "src/components/DiaryCard.tsx", "src/components/DiaryContent.tsx", "src/components/EmptyDiscovery.tsx", "src/components/FilterChips.tsx", "src/components/FullScreenGallery.tsx", "src/components/MediaPicker.tsx", "src/components/MediaViewer.tsx", "src/components/StyledDialog.tsx", "src/components/TagChip.tsx", "src/components/TagEditor.tsx", "src/components/TimelineCard.tsx", "src/components/VideoPoster.tsx", "src/components/WordCloud.tsx"]
+after = ["epic-writing-trust", "epic-zero-flicker-continuity", "epic-discovery-query-cache", "epic-fast-start", "epic-list-and-posters"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "首页图标统一：字符图标换成一套图标组件"
+description = "首页头部的布局切换、回顾岛、设置三个入口不再用 ▦ ☰ ◎ ⚙ 字符当图标，改用同一套图标组件；状态映射、图标大小与点击行为保持一致。"
+verify = "看首页头部：三个入口是图标组件而不是字符；布局切换后图标反映当前布局；点三个图标仍分别切换布局、进回顾岛、进设置；没有 ▦ ☰ ◎ ⚙ 作为 UI 图标。"
+covers = ["E06-REQ-08", "E06-REQ-09", "E06-REQ-10", "E06-REQ-11"]
+okrs = ["OKR-6"]
+invariants = ["INV-6"]
+context = ["src/screens/HomeScreen.tsx"]
+after = [1]
+hitl = false
+risk = "low"
+refine = true

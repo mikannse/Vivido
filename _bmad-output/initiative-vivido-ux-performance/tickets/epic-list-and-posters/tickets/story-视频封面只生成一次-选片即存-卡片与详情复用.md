@@ -71,9 +71,9 @@ Verify: 选一段视频 → 保存日记；卡片与详情里看到同一张封�
 
 - Decision 2026-12-19: 用户确认热路径第三批「视频封面只生成一次并持久化复用」。
 - Decision 2026-12-19: 个人项目 hobby stakes，未另开 UX 设计文档；界面细节按头脑风暴与讨论口径。
-- Decision 2026-12-20: 持久化复用已有的 `media.thumbnail` 字段与存储路径，不新增数据库列。
-- Decision 2026-12-20: 选片时生成的海报在日记保存时随 media 一起写入；删除日记时沿用 deleteDiaryMedia 清理。
-- Decision 2026-12-20: 旧视频没有 thumbnail 时首次显示会生成一次并持久化；生成失败则显示现有 fallback，不阻塞使用。
-- Decision 2026-12-20: 树校验修正：本 story after epic-discovery-query-cache 与 epic-zero-flicker-continuity（共享 DetailScreen / database.ts / 卡片）。
-- Note 2026-12-20: 生成只在开启了 enableGeneratedThumbnail 的卡片 / 详情发生；MediaViewer 与 MediaPicker 只消费已存的 thumbnail。
-- Decision 2026-12-20: 「首见生成」只发生在卡片与详情（原本开启 enableGeneratedThumbnail 的位置）；MediaViewer 与 MediaPicker 只消费已存封面。
+- Decision 2026-12-19: 持久化复用已有的 `media.thumbnail` 字段与存储路径，不新增数据库列。
+- Decision 2026-12-19: 选片时生成的海报在日记保存时随 media 一起写入；删除日记时沿用 deleteDiaryMedia 清理。
+- Decision 2026-12-19: 旧视频没有 thumbnail 时首次显示会生成一次并持久化；生成失败则显示现有 fallback，不阻塞使用。
+- Decision 2026-12-19: 树校验修正：本 story after epic-discovery-query-cache 与 epic-zero-flicker-continuity（共享 DetailScreen / database.ts / 卡片）。
+- Note 2026-12-19: 生成只在开启了 enableGeneratedThumbnail 的卡片 / 详情发生；MediaViewer 与 MediaPicker 只消费已存的 thumbnail。
+- Decision 2026-12-19: 「首见生成」只发生在卡片与详情（原本开启 enableGeneratedThumbnail 的位置）；MediaViewer 与 MediaPicker 只消费已存封面。

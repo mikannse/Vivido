@@ -63,7 +63,7 @@ Verify: 在回顾岛滚动 100+ 条结果：一次只挂载视口附近的行；
 
 - Decision 2026-12-19: 用户确认热路径第三批「列表滚动按需渲染（memo + 虚拟化）」。
 - Decision 2026-12-19: 个人项目 hobby stakes，未另开 UX 设计文档；界面细节按头脑风暴与讨论口径。
-- Decision 2026-12-20: 搜索栏仍在顶部固定；筛选、标签、词云作为列表前置区域随列表滚动（与现在结构一致）。
-- Decision 2026-12-20: 本轮不加分页 / 无限滚动，只按需挂载已有全部结果。
-- Decision 2026-12-20: 树校验修正：本 story after 仅 epic-discovery-query-cache（共享 DiscoveryScreen / useDiscovery）。
-- Note 2026-12-20: 实现提示：筛选后 `searchDiaries` 返回全新对象；行 memo 要用按值比较或稳定字段，否则等于没 memo。
+- Decision 2026-12-19: 搜索栏仍在顶部固定；筛选、标签、词云作为列表前置区域随列表滚动（与现在结构一致）。
+- Decision 2026-12-19: 本轮不加分页 / 无限滚动，只按需挂载已有全部结果。
+- Decision 2026-12-19: 树校验修正：本 story after 仅 epic-discovery-query-cache（共享 DiscoveryScreen / useDiscovery）。
+- Note 2026-12-19: 实现提示：筛选后 `searchDiaries` 返回全新对象；行 memo 要用按值比较或稳定字段，否则等于没 memo。

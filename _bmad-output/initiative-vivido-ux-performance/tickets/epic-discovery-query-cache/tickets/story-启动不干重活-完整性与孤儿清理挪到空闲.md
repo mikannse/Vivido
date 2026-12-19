@@ -61,10 +61,10 @@ Verify: 冷启动的 SQL 记录里没有 PRAGMA integrity_check 与 runIntegrity
 ## Notes
 
 - Decision 2026-12-19: 用户确认「把启动时的完整性和清理检查挪到按需、空闲或写入时；启动不干重活」。
-- Decision 2026-12-20: 空闲维护在「数据库就绪并完成一次渲染后」的空闲触发，不阻碍用户交互；完整性与孤儿清理仍会执行。
-- Decision 2026-12-20: 「数据库就绪后的空闲」用 React Native 的 `InteractionManager.runAfterInteractions`（或等价的空闲调度）判定。
+- Decision 2026-12-19: 空闲维护在「数据库就绪并完成一次渲染后」的空闲触发，不阻碍用户交互；完整性与孤儿清理仍会执行。
+- Decision 2026-12-19: 「数据库就绪后的空闲」用 React Native 的 `InteractionManager.runAfterInteractions`（或等价的空闲调度）判定。
 - Decision 2026-12-19: 空闲维护仍只跑一次（每次冷启动一次），不引入新的定时任务。
 - Decision 2026-12-19: 本 story after 3.2，因共享 `src/services/database.ts`，同一文件按顺序改。
 - Decision 2026-12-19: 个人项目 hobby stakes，未另开 UX 设计文档；界面细节按头脑风暴与讨论口径执行。
-- Decision 2026-12-20: E03-REQ-13 只约束 `runIntegrityCheck` 的四条孤儿 DELETE，`ensureDraftTable` 的旧库 FK 迁移 DELETE 豁免。
-- Decision 2026-12-20: 用户确认（E04 细化时）：E03-REQ-14 的时机由「首帧后」改为「数据库就绪并完成一次渲染后」，配合先出壳的启动流程；E03 其余不变。
+- Decision 2026-12-19: E03-REQ-13 只约束 `runIntegrityCheck` 的四条孤儿 DELETE，`ensureDraftTable` 的旧库 FK 迁移 DELETE 豁免。
+- Decision 2026-12-19: 用户确认（E04 细化时）：E03-REQ-14 的时机由「首帧后」改为「数据库就绪并完成一次渲染后」，配合先出壳的启动流程；E03 其余不变。

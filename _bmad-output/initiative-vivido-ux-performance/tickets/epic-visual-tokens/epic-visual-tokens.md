@@ -10,7 +10,7 @@ sources:
   - _bmad-output/brainstorming/brainstorm-vivido-ux-performance-2026-12-19/ideas.md
 companions: []
 after: []
-refined: false
+refined: true
 risk: low
 ---
 
@@ -28,11 +28,32 @@ risk: low
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-6 | 视觉 token 统一，首页字符图标清零 | 颜色/字号/间距硬编码；首页用 ▦ ☰ ◎ ⚙ | 新 token 落地；首页字符图标不再作为 UI 图标 | 本次涉及的页面全部改用 token | — | grep + 手工走查 | 待切片 |
+| OKR-6 | 全 App 视觉 token 统一，首页字符图标清零 | 颜色/字号/间距硬编码；首页用 ▦ ☰ ◎ ⚙ | src/theme 导出五类共享 token；首页字符图标换成统一图标组件 | 全 App 样式改用 token；grep 不再有硬编码 | — | grep + 手工走查 | S1, S2 |
 
 ## Invariants
 
 - **INV-6 — 每片可验:** Every slice SHALL pass `npm run typecheck` and `npm test` before acceptance.
+
+## Requirements
+
+- **E06-REQ-01 (OKR-6) — 共享 token:** The app SHALL export shared color, typography, spacing, radius, and shadow tokens from src/theme.
+- **E06-REQ-02 — 颜色走 token:** WHEN a screen or component sets a hardcoded style color, it SHALL use a shared color token.
+- **E06-REQ-03 — 字体走 token:** WHEN a screen or component renders text, it SHALL use shared typography tokens for font family, size, and line height.
+- **E06-REQ-04 — 间距走 token:** WHEN a screen or component sets margin, padding, or gap, it SHALL use a shared spacing token.
+- **E06-REQ-05 — 圆角走 token:** WHEN a screen or component sets borderRadius, it SHALL use a shared radius token.
+- **E06-REQ-06 — 阴影走 token:** WHEN a screen or component sets shadow or elevation, it SHALL use a shared shadow token.
+- **E06-REQ-07 — 观感保持:** WHEN the tokens are applied, the app SHALL keep its current layout, copy, and interactions.
+- **E06-REQ-08 — 首页图标:** WHEN the Home header renders the layout-switch, Discovery, and Settings actions, it SHALL use shared icons instead of character glyphs.
+- **E06-REQ-09 — 图标一致:** The Home header icons SHALL share one icon component, visual size, and alignment.
+- **E06-REQ-10 — 状态映射:** WHEN the Home layout changes, the layout-switch icon SHALL reflect the timeline or carousel state.
+- **E06-REQ-11 — 行为不变:** WHEN the user presses a Home header icon, it SHALL perform its existing action.
+
+## Story Coverage Matrix
+
+| Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
+| --- | --- | --- | --- | --- |
+| **S1** | 全 App 视觉 token 落地：颜色、字体、间距、圆角、阴影共用 src/theme 一套值 | E06-REQ-01…E06-REQ-07 | INV-6 | OKR-6 |
+| **S2** | 首页图标统一：三个入口放弃字符图标，改用同一套图标组件 | E06-REQ-08…E06-REQ-11 | INV-6 | OKR-6 |
 
 ## Done when
 
@@ -54,5 +75,9 @@ risk: low
 ## Notes
 
 - Decision 2026-12-19: 用户确认「统一视觉 token + 字符图标换统一图标」要做；无障碍先不做。
-- Assumption: 图标的具体实现方式未定（已有依赖或自绘组件均可），留给实现阶段决定。
+- Decision 2026-12-19: 图标的具体实现方式未定（已有依赖或自绘组件均可），留给实现阶段决定。
 - Decision 2026-12-19: after E01–E05：先等这些页面的最终结构落定，再统一套 token 与图标。
+- Decision 2026-12-19: 切片为 2 个 story：S1 全 App 视觉 token 落地（E06-REQ-01…07），S2 首页图标统一（E06-REQ-08…11）。
+- Decision 2026-12-19: S1 after E01–E05（等主页面结构落定）；S2 after S1（共享 HomeScreen 样式文件）。
+- Decision 2026-12-19: 本 epic 不单独写 epic PRD：范围/边界已定，个人项目 hobby stakes。
+- Decision 2026-12-19: 本轮只做 token 与首页图标，不新建统一 Button / EmptyState 等组件库（暂缓）。
