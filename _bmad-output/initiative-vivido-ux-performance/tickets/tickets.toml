@@ -40,7 +40,7 @@ covers = ["CAP-4"]
 okrs = ["OKR-4"]
 after = [
   { epic = 3, needs = "启动重检查移出后的 initDatabase / 启动路径" },
-  { epic = 2, needs = "首页列表的加载状态与结构（用于启动骨架）" },
+  { epic = 2, needs = "首页列表结构与刷新/滚动保留（用于启动骨架）" },
 ]
 
 [[epic]]

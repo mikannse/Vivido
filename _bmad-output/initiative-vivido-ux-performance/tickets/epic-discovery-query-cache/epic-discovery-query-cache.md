@@ -51,7 +51,7 @@ risk: medium
 - **E03-REQ-11 — 页面数据完整:** WHEN Home loads a page of diaries, each diary SHALL still include its tags and its ordered media.
 - **E03-REQ-12 — 启动不跑完整性检查:** WHEN the app cold-starts, its startup path SHALL not run PRAGMA integrity_check.
 - **E03-REQ-13 — 启动不跑孤儿清理:** WHEN the app cold-starts, its startup path SHALL not run the four orphan cleanup deletes in runIntegrityCheck.
-- **E03-REQ-14 — 空闲维护:** WHEN the app becomes idle after its first render, it SHALL run database integrity and orphan maintenance without blocking interaction.
+- **E03-REQ-14 — 空闲维护:** WHEN the database is ready and the app becomes idle after a render, it SHALL run integrity and orphan maintenance without blocking interaction.
 - **E03-REQ-15 — 孤儿清理有效:** WHEN orphan draft, media, or tag-link rows exist, idle maintenance SHALL delete them.
 - **E03-REQ-16 — 完整性检查仍执行:** WHEN idle maintenance runs, it SHALL still run PRAGMA integrity_check and log a non-ok result.
 
@@ -61,7 +61,7 @@ risk: medium
 | --- | --- | --- | --- | --- |
 | **S1** | 回顾岛改筛选：旧结果先留，词频按数据版本缓存、标签不重拉，词云标题说真话 | E03-REQ-01…E03-REQ-08 | INV-4, INV-5, INV-6 | OKR-3 |
 | **S2** | 首页分页查询瘦身：去掉无用 COUNT，媒体在 SQL 里只取每篇前 10 条 | E03-REQ-09…E03-REQ-11 | INV-5, INV-6 | OKR-3 |
-| **S3** | 启动不干重活：完整性与孤儿清理挪到首帧后的空闲维护 | E03-REQ-12…E03-REQ-16 | INV-5, INV-6 | OKR-3 |
+| **S3** | 启动不干重活：完整性与孤儿清理挪到数据库就绪后的空闲维护 | E03-REQ-12…E03-REQ-16 | INV-5, INV-6 | OKR-3 |
 
 ## Done when
 
@@ -93,3 +93,4 @@ risk: medium
 - Decision 2026-12-20: 树校验补充：因共享 `database.ts`，E03 after E02（E02 已 after E01）。
 - Note 2026-12-20: 「旧结果先留」在现状里已成立（diaries 不提前清空），本轮作为回归守护；OKR-3 的前后差值只记词频重算次数与筛选→结果延迟等新增变化。
 - Note 2026-12-20: 实现提示：`DiscoveryScreen.useFocusEffect(refresh)` 的 refresh 依赖全部筛选条件，直接把标签加载放这里会在筛选时重拉；需把「聚焦时刷新标签」与「筛选时取数」拆开。
+- Decision 2026-12-20: 用户确认（E04 细化时）：E03-REQ-14 的时机由「首帧后」改为「数据库就绪并完成一次渲染后」，配合先出壳的启动流程；E03 其余不变。

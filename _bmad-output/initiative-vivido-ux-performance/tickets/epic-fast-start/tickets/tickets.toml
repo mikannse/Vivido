@@ -1,0 +1,16 @@
+# Entries for epic-fast-start, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "冷启动先见界面：骨架先出，字体数据后填，失败可重试"
+description = "冷启动先渲染导航壳与首页骨架，字体和数据库并行就绪后就地填入真实内容；字体未就绪时先用系统字体，8 秒超时或初始化失败时可以重试。"
+verify = "杀掉 App 后冷启动：先看到导航壳和首页骨架，不是整屏「加载中...」；字体 / 数据就绪后首页就地出现。把数据库初始化改成挂起 8 秒可看到超时错误 + 重试；恢复后点重试能回到首页。"
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-05", "E04-REQ-06", "E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13"]
+okrs = ["OKR-4"]
+invariants = ["INV-5", "INV-6"]
+context = ["App.tsx", "src/screens/HomeScreen.tsx", "src/theme/index.ts", "src/services/database.ts"]
+after = ["epic-discovery-query-cache", "epic-zero-flicker-continuity"]
+hitl = false
+risk = "medium"
+refine = true
