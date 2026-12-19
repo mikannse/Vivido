@@ -13,10 +13,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Profiler, act } from 'react';
-import { StyleSheet } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { create } from 'react-test-renderer';
 import type { ReactTestRenderer } from 'react-test-renderer';
-import { OnThisDaySection } from '../src/components/OnThisDaySection';
+import { ON_THIS_DAY_LIST_MAX_HEIGHT, OnThisDaySection } from '../src/components/OnThisDaySection';
 import { useOnThisDayMatches } from '../src/hooks/useOnThisDay';
 import { AppStartupProvider, type AppStartupState } from '../src/contexts/AppStartupContext';
 import { getDiariesPaginated, getOnThisDayCandidates } from '../src/services/database';
@@ -38,6 +38,10 @@ type FocusEntry = {
  * 与 E02.1 测试一样，callback 身份变化（如 databaseReady 翻转）时 effect 会重跑。
  */
 const mockFocus: { entries: FocusEntry[] } = { entries: [] };
+
+/** AppState change 监听器注册表：测「同一屏过夜 / 回前台」时手动触发。 */
+const appStateListeners: ((state: string) => void)[] = [];
+let appStateSpy: jest.SpiedFunction<typeof AppState.addEventListener>;
 
 jest.mock('@react-navigation/native', () => {
   const actualReact = jest.requireActual<typeof import('react')>('react');
@@ -188,6 +192,16 @@ const candidateIds = (r: ReactTestRenderer): string[] => {
   return ids;
 };
 
+/** 在某个 JSON 节点子树内按渲染顺序收集带前缀的 testID（去重）。 */
+const descendantTestIdsWithPrefix = (node: JsonNode, prefix: string): string[] => {
+  const ids: string[] = [];
+  walkJson(node.children, (child) => {
+    const id = child.props?.testID;
+    if (typeof id === 'string' && id.startsWith(prefix) && !ids.includes(id)) ids.push(id);
+  });
+  return ids;
+};
+
 // ---------------------------------------------------------------------------
 // Deferred helper（请求序号守卫）
 // ---------------------------------------------------------------------------
@@ -227,6 +241,19 @@ beforeEach(() => {
   mockedGetOnThisDayCandidates.mockImplementation(async () => allCandidates);
   mockedGetDiariesPaginated.mockReset();
   consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  appStateListeners.length = 0;
+  appStateSpy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+    _type: string,
+    handler: (state: string) => void,
+  ) => {
+    appStateListeners.push(handler);
+    return {
+      remove: jest.fn(() => {
+        const index = appStateListeners.indexOf(handler);
+        if (index >= 0) appStateListeners.splice(index, 1);
+      }),
+    };
+  }) as unknown as typeof AppState.addEventListener);
   renderer = null;
 });
 
@@ -240,6 +267,7 @@ afterEach(async () => {
     });
   }
   consoleErrorSpy.mockRestore();
+  appStateSpy.mockRestore();
   jest.useRealTimers();
 });
 
@@ -266,6 +294,33 @@ const refocus = async (): Promise<void> => {
       const cleanup = entry.callback();
       entry.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
     }
+    await flushTicks();
+  });
+};
+
+/** 只模拟 blur（失焦）：运行 focus effect cleanup，不重新触发 focus callback。 */
+const blurFocus = async (): Promise<void> => {
+  await act(async () => {
+    for (const entry of [...mockFocus.entries]) entry.cleanup?.();
+    await flushTicks();
+  });
+};
+
+/** 只模拟 focus（不先 blur）：调用已注册的 focus callback。 */
+const focusWithoutBlur = async (): Promise<void> => {
+  await act(async () => {
+    for (const entry of [...mockFocus.entries]) {
+      const cleanup = entry.callback();
+      entry.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
+    }
+    await flushTicks();
+  });
+};
+
+/** 触发 AppState change 监听器（background / inactive / active）。 */
+const triggerAppState = async (state: string): Promise<void> => {
+  await act(async () => {
+    for (const listener of [...appStateListeners]) listener(state);
     await flushTicks();
   });
 };
@@ -385,6 +440,41 @@ describe('OnThisDaySection — 纸条内容 / 顺序 / 点按（E07-REQ-05 / 06 
     }
     // 只应出现：标题、篇数、年份、日记标题四类文本。
     expect(rendered.replace(/\s+/g, '')).toContain('那年今日1篇2025年安静的一篇');
+  });
+
+  it('30 条匹配：全部行都在封顶的可滚动 ScrollView 内、顺序不变（E07-REQ-06 / 13）', async () => {
+    const candidates = Array.from({ length: 30 }, (_, index) =>
+      candidate(`many-${index}`, at(2025 - (index % 10), 12, 19, 0, index), `很多 ${index}`),
+    );
+    const matches = buildMatches(candidates);
+    expect(matches).toHaveLength(30);
+
+    await act(async () => {
+      renderer = create(<OnThisDaySection matches={matches} onPress={onPress} />);
+      await flushTicks();
+    });
+    const r = renderer!;
+
+    // 行列表是一个封顶高度的 ScrollView（不再是无限撑高的普通 View）。
+    const listNode = jsonNodesByTestId(r, 'on-this-day-list')[0];
+    expect(listNode).toBeDefined();
+    const listStyle = styleAt(r, 'on-this-day-list');
+    expect(listStyle.maxHeight).toBe(ON_THIS_DAY_LIST_MAX_HEIGHT);
+    expect(ON_THIS_DAY_LIST_MAX_HEIGHT).toBeGreaterThan(0);
+    expect(ON_THIS_DAY_LIST_MAX_HEIGHT).toBeLessThanOrEqual(240);
+    expect(
+      r.root.findAll(
+        (node) =>
+          node.props?.testID === 'on-this-day-list' && node.props?.nestedScrollEnabled === true,
+      ).length,
+    ).toBeGreaterThan(0);
+
+    // 30 行全部渲染在 ScrollView 子树内（不截断、不只渲染可见几行），顺序与 matches 一致。
+    const idsInScroll = descendantTestIdsWithPrefix(listNode, 'on-this-day-row-');
+    expect(idsInScroll).toEqual(matches.map((match) => `on-this-day-row-${match.id}`));
+    expect(idsInScroll).toHaveLength(30);
+    expect(candidateIds(r)).toHaveLength(30);
+    expect(textAt(r, 'on-this-day-count')).toBe('30 篇');
   });
 });
 
@@ -651,6 +741,51 @@ describe('useOnThisDayMatches — 数据变化 / 日期更替 / DB 就绪（E07-
     expect(candidateIds(r)).toEqual(['changed']);
   });
 
+  it('编辑守卫（只改 title）：id / createdAt 不变也要更新标题（E07-REQ-08）', async () => {
+    allCandidates = [candidate('stable', at(2024, 12, 19, 9), '旧标题')];
+    const r = await renderHarness(true);
+    expect(textAt(r, 'on-this-day-entry-title-stable')).toBe('旧标题');
+
+    // 只改 title，id 与 createdAt 保持完全一致：相等守卫不能把这次变化吞掉。
+    allCandidates = [candidate('stable', at(2024, 12, 19, 9), '新标题')];
+    await refocus();
+
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+    expect(candidateIds(r)).toEqual(['stable']);
+    expect(textAt(r, 'on-this-day-entry-title-stable')).toBe('新标题');
+    expect(text(r)).not.toContain('旧标题');
+    expect(textAt(r, 'on-this-day-year-stable')).toBe('2024 年');
+  });
+
+  it('编辑守卫（只改 createdAt）：同 id 同标题也要更新同年顺序与年份（E07-REQ-08）', async () => {
+    allCandidates = [
+      candidate('a', at(2024, 12, 19, 20), '甲'),
+      candidate('b', at(2024, 12, 19, 8), '乙'),
+    ];
+    const r = await renderHarness(true);
+    expect(candidateIds(r)).toEqual(['a', 'b']);
+
+    // 只改 a 的 createdAt（同 id、同 title、同年）：20:00 → 07:00，顺序应变成 b, a。
+    allCandidates = [
+      candidate('a', at(2024, 12, 19, 7), '甲'),
+      candidate('b', at(2024, 12, 19, 8), '乙'),
+    ];
+    await refocus();
+    expect(candidateIds(r)).toEqual(['b', 'a']);
+    expect(textAt(r, 'on-this-day-entry-title-a')).toBe('甲');
+    expect(textAt(r, 'on-this-day-year-a')).toBe('2024 年');
+
+    // 只改 a 的年份（2021），id / 标题不变 → 顺序仍 b 在前，a 的年份显示 2021 年。
+    allCandidates = [
+      candidate('a', at(2021, 12, 19, 20), '甲'),
+      candidate('b', at(2024, 12, 19, 8), '乙'),
+    ];
+    await refocus();
+    expect(candidateIds(r)).toEqual(['b', 'a']);
+    expect(textAt(r, 'on-this-day-year-a')).toBe('2021 年');
+    expect(textAt(r, 'on-this-day-entry-title-a')).toBe('甲');
+  });
+
   it('跨午夜后回到首页（refocus）：按新的本地日期重算匹配', async () => {
     allCandidates = [
       candidate('dec19', at(2025, 12, 19, 9), '十九号'),
@@ -695,6 +830,160 @@ describe('useOnThisDayMatches — 数据变化 / 日期更替 / DB 就绪（E07-
     await rerenderHarness(r, true);
     expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
     expect(candidateIds(r)).toEqual(['old']);
+  });
+});
+
+describe('useOnThisDayMatches — AppState 回前台重算（E07-REQ-11 同一屏过夜）', () => {
+  it('background → active（Home 一直 focused）：同一天重查；跨午夜后按新本地日期重算', async () => {
+    allCandidates = [
+      candidate('dec19', at(2025, 12, 19, 9), '十九号'),
+      candidate('dec20', at(2025, 12, 20, 9), '二十号'),
+    ];
+    const r = await renderHarness(true);
+    expect(candidateIds(r)).toEqual(['dec19']);
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(1);
+    expect(appStateListeners).toHaveLength(1);
+
+    // 退后台再回前台（同一天）：仍重查一次并按本地日期重算；不触碰首页列表查询。
+    await triggerAppState('background');
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+    expect(candidateIds(r)).toEqual(['dec19']);
+    expect(mockedGetDiariesPaginated).not.toHaveBeenCalled();
+
+    // 同一屏过夜：Home 从未失焦，系统不会重跑 focus effect；日期已到 12-20。
+    await triggerAppState('background');
+    jest.setSystemTime(new Date(2026, 11, 20, 7, 30, 0));
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(3);
+    expect(candidateIds(r)).toEqual(['dec20']);
+    expect(textAt(r, 'on-this-day-entry-title-dec20')).toBe('二十号');
+    expect(mockedGetDiariesPaginated).not.toHaveBeenCalled();
+
+    // 再过一天回前台：按 12-21 重算 → 无匹配 → section 消失。
+    await triggerAppState('background');
+    jest.setSystemTime(new Date(2026, 11, 21, 8, 0, 0));
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(4);
+    expect(hasTestId(r, 'on-this-day-section')).toBe(false);
+  });
+
+  it('inactive → active 也触发；重复的 active 事件不重复查询', async () => {
+    allCandidates = [candidate('old', at(2025, 12, 19, 9), '旧日记')];
+    const r = await renderHarness(true);
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(1);
+
+    await triggerAppState('inactive');
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+    expect(candidateIds(r)).toEqual(['old']);
+
+    // 已经处于 active 时重复的 active 事件不查询。
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+  });
+
+  it('AppState active 的重新查询也作废旧的在途请求（request id 失效）', async () => {
+    const first = createDeferred<OnThisDayCandidate[]>();
+    const second = createDeferred<OnThisDayCandidate[]>();
+    mockedGetOnThisDayCandidates
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+
+    const r = await renderHarness(true);
+    // 首个 focus 请求仍在途：没有 section。
+    expect(hasTestId(r, 'on-this-day-section')).toBe(false);
+
+    await triggerAppState('background');
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+
+    // 旧的 focus 请求先返回：必须被 active 发起的新请求作废。
+    await act(async () => {
+      first.resolve([candidate('stale', at(2025, 12, 19, 9), '旧响应')]);
+      await flushTicks();
+    });
+    expect(hasTestId(r, 'on-this-day-section')).toBe(false);
+    expect(text(r)).not.toContain('旧响应');
+
+    // 新请求返回：正常落地。
+    await act(async () => {
+      second.resolve([candidate('fresh', at(2025, 12, 19, 9), '新响应')]);
+      await flushTicks();
+    });
+    expect(candidateIds(r)).toEqual(['fresh']);
+    expect(text(r)).toContain('新响应');
+  });
+
+  it('后台期间 focus 已经重算过：回前台不再重复查询（避免与 focus 冲突）', async () => {
+    allCandidates = [candidate('old', at(2025, 12, 19, 9), '旧日记')];
+    const r = await renderHarness(true);
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(1);
+
+    await triggerAppState('background');
+    // 后台期间页面又发生了一次 focus（离开又回到本页）→ focus 已经重算。
+    await refocus();
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+
+    // 回到前台：不重复查询。
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+    expect(candidateIds(r)).toEqual(['old']);
+  });
+
+  it('active 已重算后紧跟的重复 focus 回调不再查询；之后经过 blur 的 focus 仍会重查', async () => {
+    allCandidates = [candidate('old', at(2025, 12, 19, 9), '旧日记')];
+    const r = await renderHarness(true);
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(1);
+
+    await triggerAppState('background');
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+
+    // 回前台已重算；同一屏紧跟的重复 focus 回调（中间没有 blur）不再查询。
+    await focusWithoutBlur();
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+
+    // 之后正常 blur → focus 仍会重查（去重标记已清）。
+    await refocus();
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(3);
+    expect(candidateIds(r)).toEqual(['old']);
+  });
+
+  it('未聚焦时 active 不查询：重新 focus 才查（active 与 focus 不重复）', async () => {
+    allCandidates = [candidate('old', at(2025, 12, 19, 9), '旧日记')];
+    const r = await renderHarness(true);
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(1);
+
+    await blurFocus();
+    await triggerAppState('background');
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(1);
+
+    await focusWithoutBlur();
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+    expect(candidateIds(r)).toEqual(['old']);
+  });
+
+  it('DB 未就绪时 active 不查询；卸载后移除 AppState 监听器', async () => {
+    allCandidates = [candidate('old', at(2025, 12, 19, 9), '旧日记')];
+    const r = await renderHarness(false);
+    expect(mockedGetOnThisDayCandidates).not.toHaveBeenCalled();
+
+    await triggerAppState('background');
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).not.toHaveBeenCalled();
+    expect(appStateListeners).toHaveLength(1);
+
+    // 就绪后由 focus effect 加载；卸载时监听器要移除。
+    await rerenderHarness(r, true);
+    expect(candidateIds(r)).toEqual(['old']);
+
+    await act(async () => {
+      r.unmount();
+    });
+    renderer = null;
+    expect(appStateListeners).toHaveLength(0);
   });
 });
 

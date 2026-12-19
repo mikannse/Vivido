@@ -13,11 +13,12 @@
  * - 候选查询失败静默，不影响列表、保留旧匹配（E07 计划失败策略）。
  */
 import { act } from 'react';
-import { FlatList } from 'react-native';
+import { AppState, FlatList, StyleSheet } from 'react-native';
 import { create } from 'react-test-renderer';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 import type { DiaryEntry } from '../src/types';
 import { HomeScreen } from '../src/screens/HomeScreen';
+import { ON_THIS_DAY_LIST_MAX_HEIGHT } from '../src/components/OnThisDaySection';
 import { AppStartupProvider, type AppStartupState } from '../src/contexts/AppStartupContext';
 import {
   getDiariesPaginated,
@@ -34,6 +35,10 @@ import type { OnThisDayCandidate } from '../src/utils/onThisDay';
 const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() };
 const mockFocusState = { tick: 0 };
 const mockPreferences = { homeLayout: 'timeline', homeScrollY: '0' };
+
+/** AppState change 监听器注册表：测「同一屏过夜 / 回前台」时手动触发。 */
+const appStateListeners: ((state: string) => void)[] = [];
+let appStateSpy: jest.SpiedFunction<typeof AppState.addEventListener>;
 
 jest.mock('@react-navigation/native', () => {
   const actualReact = jest.requireActual<typeof import('react')>('react');
@@ -278,10 +283,30 @@ const textAt = (r: ReactTestRenderer, testID: string): string => {
 const hasTestId = (r: ReactTestRenderer, testID: string): boolean =>
   r.root.findAll((node) => node.props?.testID === testID).length > 0;
 
+const styleAt = (r: ReactTestRenderer, testID: string): Record<string, unknown> => {
+  const nodes = jsonNodesByTestId(r, testID);
+  if (nodes.length === 0) throw new Error(`testID not found: ${testID}`);
+  return StyleSheet.flatten(nodes[0].props?.style as never) ?? {};
+};
+
 /** 「那年今日」行的 diaryId，按渲染顺序（去重）。 */
 const candidateIds = (r: ReactTestRenderer): string[] => {
   const ids: string[] = [];
   walkJson(r.toJSON(), (node) => {
+    const id = node.props?.testID;
+    if (typeof id === 'string' && id.startsWith('on-this-day-row-') && !ids.includes(id)) {
+      ids.push(id.slice('on-this-day-row-'.length));
+    }
+  });
+  return ids;
+};
+
+/** 只收集 `on-this-day-list` ScrollView 子树内的行 id（证明行确实在滚动容器里）。 */
+const rowIdsInsideList = (r: ReactTestRenderer): string[] => {
+  const listNode = jsonNodesByTestId(r, 'on-this-day-list')[0];
+  if (!listNode) throw new Error('on-this-day-list not found');
+  const ids: string[] = [];
+  walkJson(listNode.children, (node) => {
     const id = node.props?.testID;
     if (typeof id === 'string' && id.startsWith('on-this-day-row-') && !ids.includes(id)) {
       ids.push(id.slice('on-this-day-row-'.length));
@@ -371,6 +396,14 @@ const setMeasurements = async (
   });
 };
 
+/** 触发 AppState change 监听器（background / inactive / active）。 */
+const triggerAppState = async (state: string): Promise<void> => {
+  await act(async () => {
+    for (const listener of [...appStateListeners]) listener(state);
+    await flushTicks();
+  });
+};
+
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
@@ -401,6 +434,19 @@ beforeEach(() => {
 
   scrollSpy = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
   consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  appStateListeners.length = 0;
+  appStateSpy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+    _type: string,
+    handler: (state: string) => void,
+  ) => {
+    appStateListeners.push(handler);
+    return {
+      remove: jest.fn(() => {
+        const index = appStateListeners.indexOf(handler);
+        if (index >= 0) appStateListeners.splice(index, 1);
+      }),
+    };
+  }) as unknown as typeof AppState.addEventListener);
 });
 
 afterEach(async () => {
@@ -413,6 +459,7 @@ afterEach(async () => {
   }
   scrollSpy.mockRestore();
   consoleErrorSpy.mockRestore();
+  appStateSpy.mockRestore();
   restoreRaf();
   jest.useRealTimers();
 });
@@ -566,6 +613,29 @@ describe('Home × 那年今日 — 可见性、位置、内容与点按', () => 
     expect(textAt(r, 'on-this-day-year-old-match')).toBe('2025 年');
     expect(textAt(r, 'on-this-day-entry-title-old-match')).toBe('去年的今天');
   });
+
+  it('30 条匹配：行全部在封顶 ScrollView 内、section 仍在列表上方、列表不被挤掉（E07-REQ-06/13）', async () => {
+    seedDiaries(2);
+    allCandidates = Array.from({ length: 30 }, (_, index) =>
+      candidate(`many-${index}`, at(2025 - (index % 10), 12, 19, 0, index), `很多 ${index}`),
+    );
+
+    const r = await mountHome();
+
+    expect(candidateIds(r)).toHaveLength(30);
+    expect(textAt(r, 'on-this-day-count')).toBe('30 篇');
+    assertSectionAboveList(r);
+
+    // 行列表是封顶高度的 ScrollView；30 行都在它的子树里（全部可达，不截断）。
+    expect(styleAt(r, 'on-this-day-list').maxHeight).toBe(ON_THIS_DAY_LIST_MAX_HEIGHT);
+    expect(ON_THIS_DAY_LIST_MAX_HEIGHT).toBeLessThanOrEqual(240);
+    expect(rowIdsInsideList(r)).toEqual(candidateIds(r));
+    expect(rowIdsInsideList(r)).toHaveLength(30);
+
+    // 首页列表仍正常加载并保留自己的两篇日记。
+    expect(listIds(r)).toEqual(['diary-0', 'diary-1']);
+    expect(mockedGetDiariesPaginated).toHaveBeenCalledTimes(1);
+  });
 });
 
 // ===========================================================================
@@ -640,6 +710,35 @@ describe('Home × 那年今日 — focus 重算与启动状态', () => {
     expect(mockedGetDiariesPaginated).toHaveBeenCalledTimes(1);
     expect(hasTestId(r, 'on-this-day-section')).toBe(false);
     expect(listIds(r)).toEqual(['diary-0', 'diary-1']);
+  });
+
+  it('同一屏过夜：AppState background → active 后按新本地日期重算，列表不重查（E07-REQ-11）', async () => {
+    seedDiaries(2);
+    allCandidates = [
+      candidate('dec19', at(2025, 12, 19, 9), '十九号'),
+      candidate('dec20', at(2025, 12, 20, 9), '二十号'),
+    ];
+
+    const r = await mountHome();
+    expect(candidateIds(r)).toEqual(['dec19']);
+    expect(mockedGetDiariesPaginated).toHaveBeenCalledTimes(1);
+    expect(appStateListeners).toHaveLength(1);
+
+    // 同一天 background → active：重查候选、结果不变；列表不重查。
+    await triggerAppState('background');
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(2);
+    expect(mockedGetDiariesPaginated).toHaveBeenCalledTimes(1);
+    expect(candidateIds(r)).toEqual(['dec19']);
+
+    // 同一屏过夜：日期到 12-20，Home 一直 focused（没有 focus 事件）。
+    await triggerAppState('background');
+    jest.setSystemTime(new Date(2026, 11, 20, 7, 30, 0));
+    await triggerAppState('active');
+    expect(mockedGetOnThisDayCandidates).toHaveBeenCalledTimes(3);
+    expect(mockedGetDiariesPaginated).toHaveBeenCalledTimes(1);
+    expect(candidateIds(r)).toEqual(['dec20']);
+    expect(textAt(r, 'on-this-day-entry-title-dec20')).toBe('二十号');
   });
 
   it('DB 未就绪时跳过列表与候选查询、不显示 section；就绪后加载；再次未就绪清空（E04.1）', async () => {

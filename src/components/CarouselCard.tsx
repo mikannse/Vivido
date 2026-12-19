@@ -16,6 +16,13 @@ import {
 } from '../theme';
 import { useAppStartup } from '../contexts/AppStartupContext';
 
+/**
+ * mediaArea 的高度上限占屏高的比例：空间充足时保持原来看感（0.42 × 屏高）；
+ * 当「那年今日」占用高度、轮播列表变矮时，mediaArea 以 flex: 1 先收缩，
+ * body 保持自然高度，不再因固定高度而被 `overflow: hidden` 裁掉。
+ */
+export const CAROUSEL_MEDIA_MAX_HEIGHT_RATIO = 0.42;
+
 interface CarouselCardProps {
   diary: {
     id: string;
@@ -55,9 +62,14 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
   const contentPreview = (diary.content ?? '').split('\n')[0] || '无内容';
 
   return (
-    <View style={[styles.wrapper, { width }]}>
-      <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.92}>
-        <View style={styles.mediaArea}>
+    <View style={[styles.wrapper, { width }]} testID={`carousel-card-wrapper-${diary.id}`}>
+      <TouchableOpacity
+        style={styles.card}
+        onPress={onPress}
+        activeOpacity={0.92}
+        testID={`carousel-card-${diary.id}`}
+      >
+        <View style={styles.mediaArea} testID={`carousel-card-media-${diary.id}`}>
           {cover ? (
             isVideoCover ? (
               <VideoPoster
@@ -91,7 +103,7 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
           )}
         </View>
 
-        <View style={styles.body}>
+        <View style={styles.body} testID={`carousel-card-body-${diary.id}`}>
           <Text style={[styles.date, customFontsReady && typography.body]}>
             {formatFullDate(diary.createdAt)}
           </Text>
@@ -126,6 +138,7 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
 };
 
 const { height } = Dimensions.get('window');
+const MEDIA_MAX_HEIGHT = height * CAROUSEL_MEDIA_MAX_HEIGHT_RATIO;
 
 const styles = StyleSheet.create({
   wrapper: {
@@ -144,7 +157,11 @@ const styles = StyleSheet.create({
   },
   mediaArea: {
     width: '100%',
-    height: height * 0.42,
+    // 响应式：有空间时 flex 长到旧版 0.42×屏高的上限；列表因上方 section 变矮时先收缩，
+    // 让 body 的自然高度始终完整可见（不再用固定 height 把 body 裁掉）。
+    flex: 1,
+    maxHeight: MEDIA_MAX_HEIGHT,
+    minHeight: 0,
     position: 'relative',
     backgroundColor: colors.background,
   },
