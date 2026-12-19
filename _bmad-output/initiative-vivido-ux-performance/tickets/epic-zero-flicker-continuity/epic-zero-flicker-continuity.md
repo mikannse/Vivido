@@ -83,3 +83,4 @@ risk: medium
 - Decision 2026-12-19: 代码核对：首页只有两种布局（timeline / carousel），不是头脑风暴所说的三种；已更正。
 - Decision 2026-12-19: 切片为 2 个 story：S1 首页连续性（E02-REQ-01…08），S2 详情保帧（E02-REQ-09…14）；两者改不同屏幕文件，无先后依赖。
 - Decision 2026-12-19: 本 epic 不单独写 epic PRD：范围/边界已由已确认讨论定下，个人项目 hobby stakes。
+- Decision 2026-12-19: 树校验补充：E02 与 E01 共享 `src/services/database.ts`，E02 依赖 E01 的写路径先定（after E01）。

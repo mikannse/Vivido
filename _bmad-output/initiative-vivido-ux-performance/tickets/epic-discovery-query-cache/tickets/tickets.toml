@@ -1,0 +1,46 @@
+# Entries for epic-discovery-query-cache, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "回顾岛筛选不等待：旧结果先留，词云不重算"
+description = "改筛选或搜索词时，旧结果留在屏幕上直到新结果到达；词频按数据版本缓存、不随筛选重算，标签列表不随筛选重拉；词云只留一个准确的「近 30 天关键词」标题。"
+verify = "在回顾岛改一个标签筛选：旧结果先不动，新结果到了再替换；过程中 getAllTags 不再被重调；改筛选后词频不再重新扫描正文；词云顶部只出现一个「近 30 天关键词」。"
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-05", "E03-REQ-06", "E03-REQ-07", "E03-REQ-08"]
+okrs = ["OKR-3"]
+invariants = ["INV-4", "INV-5", "INV-6"]
+context = ["src/hooks/useDiscovery.ts", "src/screens/DiscoveryScreen.tsx", "src/services/database.ts", "src/utils/wordcloud.ts"]
+after = ["epic-zero-flicker-continuity"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "首页翻页查询瘦身：不再统计总数，媒体只取前十条"
+description = "加载日记分页时不再执行无用的 COUNT(*)，媒体只从数据库取每篇前 10 条；返回的日记、标签与媒体顺序保持不变。"
+verify = "打开首页并记录 SQL：没有 COUNT(*) 查询；每篇日记的媒体最多返回 10 条；列表显示、标签与媒体顺序与改动前一致。"
+covers = ["E03-REQ-09", "E03-REQ-10", "E03-REQ-11"]
+okrs = ["OKR-3"]
+invariants = ["INV-5", "INV-6"]
+context = ["src/services/database.ts", "src/screens/HomeScreen.tsx"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "启动不干重活：完整性与孤儿清理挪到空闲"
+description = "冷启动路径不再跑 PRAGMA integrity_check 与 runIntegrityCheck 的四条孤儿清理；首帧渲染完成、应用空闲后再做这两件维护的事，效果照旧。"
+verify = "冷启动的 SQL 记录里没有 PRAGMA integrity_check 与 runIntegrityCheck 的四条孤儿 DELETE（ensureDraftTable 旧库一次性 FK 迁移除外）；应用空闲后出现这两项维护，孤儿记录被清掉；启动到可交互时间对比基线。"
+covers = ["E03-REQ-12", "E03-REQ-13", "E03-REQ-14", "E03-REQ-15", "E03-REQ-16"]
+okrs = ["OKR-3"]
+invariants = ["INV-5", "INV-6"]
+context = ["src/services/database.ts", "App.tsx"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true

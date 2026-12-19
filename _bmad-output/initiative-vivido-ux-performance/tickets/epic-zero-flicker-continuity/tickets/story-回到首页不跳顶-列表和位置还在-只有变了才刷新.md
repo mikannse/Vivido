@@ -7,7 +7,7 @@ covers: [E02-REQ-01, E02-REQ-02, E02-REQ-03, E02-REQ-04, E02-REQ-05, E02-REQ-06,
 okrs: [OKR-2]
 invariants: [INV-1, INV-6]
 context: [src/screens/HomeScreen.tsx, src/services/database.ts]
-after: []
+after: [epic-writing-trust]
 refined: true
 hitl: false
 risk: medium
@@ -72,3 +72,4 @@ Verify: 首页翻到第 2 页并滚到中间 → 进详情 → 返回：列表�
 - Decision 2026-12-19: 用户手动下拉刷新属于显式刷新，始终重载（不受「无变化不重查」限制）。
 - Decision 2026-12-19: 详情看完返回属于「无数据变化」，首页不得重查。
 - Decision 2026-12-19: 个人项目 hobby stakes，未另开 UX 设计文档；界面细节按头脑风暴与讨论口径执行。
+- Decision 2026-12-20: 树校验补充：本 story 依赖 E01 先落定共享的 `database.ts` 写路径（after epic-writing-trust）。

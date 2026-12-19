@@ -16,6 +16,9 @@ title = "零闪烁的连续性"
 description = "回首页保留已加载的列表与滚动位置，切换布局不重新加载，详情页加载时保留上一帧，用户不再被跳回顶部或整屏闪白。"
 covers = ["CAP-2"]
 okrs = ["OKR-2"]
+after = [
+  { epic = 1, needs = "共享的 database.ts 写路径与草稿写入先落定" },
+]
 
 [[epic]]
 id = 3
@@ -24,6 +27,9 @@ title = "回顾岛查询与缓存"
 description = "回顾岛筛选变化时保留旧结果，词频按数据版本缓存，标签不随筛选重拉，去掉无用 COUNT 与热路径上的启动检查，让每次筛选更快。"
 covers = ["CAP-3"]
 okrs = ["OKR-3"]
+after = [
+  { epic = 2, needs = "首页列表的刷新逻辑与 database.ts 写路径先落定" },
+]
 
 [[epic]]
 id = 4
