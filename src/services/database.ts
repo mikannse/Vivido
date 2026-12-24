@@ -25,9 +25,7 @@ type DiaryRow = Omit<DiaryEntry, 'media' | 'tags'>;
 type MediaRow = MediaItem & { diaryId: string };
 type TagRow = Tag;
 
-const ensureMediaColumns = async (): Promise<void> => {
-  if (!db) throw new Error('Database not initialized');
-
+const ensureMediaColumns = async (db: SQLite.SQLiteDatabase): Promise<void> => {
   const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(media)');
   const hasPosition = columns.some((column) => column.name === 'position');
 
@@ -36,9 +34,7 @@ const ensureMediaColumns = async (): Promise<void> => {
   }
 };
 
-const ensureTagTables = async (): Promise<void> => {
-  if (!db) throw new Error('Database not initialized');
-
+const ensureTagTables = async (db: SQLite.SQLiteDatabase): Promise<void> => {
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS tags (
       id TEXT PRIMARY KEY NOT NULL,
@@ -56,9 +52,7 @@ const ensureTagTables = async (): Promise<void> => {
   `);
 };
 
-const ensureDraftTable = async (): Promise<void> => {
-  if (!db) throw new Error('Database not initialized');
-
+const ensureDraftTable = async (db: SQLite.SQLiteDatabase): Promise<void> => {
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS drafts (
       id TEXT PRIMARY KEY NOT NULL,
@@ -169,9 +163,7 @@ export const runDatabaseMaintenance = (): Promise<void> => {
   return maintenanceInFlight;
 };
 
-export const initDatabase = async (): Promise<void> => {
-  db = await SQLite.openDatabaseAsync(DB_NAME);
-
+const configureDatabase = async (db: SQLite.SQLiteDatabase): Promise<void> => {
   await db.execAsync(`PRAGMA foreign_keys = ON;`);
 
   await db.execAsync(`
@@ -195,10 +187,83 @@ export const initDatabase = async (): Promise<void> => {
     CREATE INDEX IF NOT EXISTS idx_media_diaryId ON media(diaryId);
   `);
 
-  await ensureMediaColumns();
-  await ensureTagTables();
-  await ensureDraftTable();
-  await ensureSchemaVersion();
+  await ensureMediaColumns(db);
+  await ensureTagTables(db);
+  await ensureDraftTable(db);
+  await ensureSchemaVersion(db);
+};
+
+// Android 的缓存连接可能被另一个 JS 包装对象释放。只发布完成初始化的独立连接。
+let opening: Promise<void> | null = null;
+
+const openDatabase = async (): Promise<void> => {
+  if (recovery) await recovery;
+  if (db) return configureDatabase(db);
+  const connection = await SQLite.openDatabaseAsync(DB_NAME, { useNewConnection: true });
+  try {
+    await configureDatabase(connection);
+    db = connection;
+  } catch (error) {
+    await connection.closeAsync().catch(() => {});
+    throw error;
+  }
+};
+
+export const initDatabase = (): Promise<void> => {
+  opening ??= openDatabase().finally(() => {
+    opening = null;
+  });
+  return opening;
+};
+
+const isNativePrepareFailure = (error: unknown): boolean =>
+  String(error).includes('NativeDatabase.prepareAsync') &&
+  String(error).includes('java.lang.NullPointerException');
+
+let recovery: Promise<void> | null = null;
+
+const recoverConnection = async (failed: SQLite.SQLiteDatabase): Promise<void> => {
+  // 用无参数查询区分单条 SQL 失败与整个连接失效。
+  try {
+    await failed.getFirstAsync('SELECT 1');
+    return;
+  } catch (error) {
+    if (!isNativePrepareFailure(error)) throw error;
+  }
+  const fresh = await SQLite.openDatabaseAsync(DB_NAME, { useNewConnection: true });
+  try {
+    await fresh.execAsync('PRAGMA foreign_keys = ON;');
+    await fresh.getFirstAsync('SELECT id FROM diaries LIMIT 1');
+  } catch (error) {
+    await fresh.closeAsync().catch(() => {});
+    throw error;
+  }
+  db = fresh;
+  console.warn('[SQLite] Connection replaced after SELECT 1 failed');
+  await failed.closeAsync().catch(() => {});
+};
+
+// 只重试只读查询一次，避免重复写入。诊断日志不输出搜索词或日记内容。
+const readRows = async <T>(
+  operation: string,
+  sql: string,
+  params: SQLite.SQLiteBindValue[] = [],
+): Promise<T[]> => {
+  const connection = db;
+  if (!connection) throw new Error('Database not initialized');
+  try {
+    return await connection.getAllAsync<T>(sql, params);
+  } catch (error) {
+    if (!isNativePrepareFailure(error)) throw error;
+    if (db === connection && !recovery) {
+      console.warn(`[SQLite] ${operation}: prepareAsync failed, checking connection`);
+      recovery = recoverConnection(connection).finally(() => {
+        recovery = null;
+      });
+    }
+    await recovery;
+    return (db ?? connection).getAllAsync<T>(sql, params);
+  }
 };
 
 const MIGRATIONS: Record<number, string[]> = {
@@ -206,9 +271,7 @@ const MIGRATIONS: Record<number, string[]> = {
   3: [], // Version 3 adds audio media type; media.type is a TEXT column, no ALTER TABLE needed
 };
 
-const ensureSchemaVersion = async (): Promise<void> => {
-  if (!db) throw new Error('Database not initialized');
-
+const ensureSchemaVersion = async (db: SQLite.SQLiteDatabase): Promise<void> => {
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS schema_version (
       version INTEGER PRIMARY KEY,
@@ -274,7 +337,7 @@ export const createTag = async (name: string, color: string = '#c47030'): Promis
 export const getAllTags = async (): Promise<Tag[]> => {
   if (!db) throw new Error('Database not initialized');
 
-  return db.getAllAsync<TagRow>('SELECT * FROM tags ORDER BY name ASC');
+  return readRows<TagRow>('tags', 'SELECT * FROM tags ORDER BY name ASC');
 };
 
 export const deleteTag = async (id: string): Promise<void> => {
@@ -325,7 +388,8 @@ const getTagsForDiaries = async (diaryIds: string[]): Promise<Map<string, Tag[]>
   if (!db || diaryIds.length === 0) return new Map();
 
   const placeholders = diaryIds.map(() => '?').join(',');
-  const rows = await db.getAllAsync<TagRow & { diaryId: string }>(
+  const rows = await readRows<TagRow & { diaryId: string }>(
+    'diaryTags',
     `SELECT t.*, dt.diaryId FROM tags t
      INNER JOIN diary_tags dt ON t.id = dt.tagId
      WHERE dt.diaryId IN (${placeholders})`,
@@ -396,7 +460,8 @@ export const getDiariesPaginated = async (
   if (!db) throw new Error('Database not initialized');
 
   // Get paginated diaries
-  const diaries = await db.getAllAsync<DiaryRow>(
+  const diaries = await readRows<DiaryRow>(
+    'home.diaries',
     'SELECT * FROM diaries ORDER BY createdAt DESC LIMIT ? OFFSET ?',
     [limit, offset],
   );
@@ -416,7 +481,8 @@ export const getDiariesPaginated = async (
   // position ASC, rowid ASC order for ties inside each diary.
   const effectiveMediaLimit = clampMediaLimitPerDiary(mediaLimitPerDiary);
   const mediaPlaceholders = diaryIds.map(() => '?').join(',');
-  const mediaRows = await db.getAllAsync<MediaRow>(
+  const mediaRows = await readRows<MediaRow>(
+    'home.media',
     `WITH ranked_media AS (
        SELECT m.*, m.rowid AS mediaRowId,
               ROW_NUMBER() OVER (
@@ -465,7 +531,8 @@ export const getDiariesPaginated = async (
 export const getOnThisDayCandidates = async (): Promise<OnThisDayCandidate[]> => {
   if (!db) throw new Error('Database not initialized');
 
-  return db.getAllAsync<OnThisDayCandidate>(
+  return readRows<OnThisDayCandidate>(
+    'onThisDay',
     'SELECT id, title, createdAt FROM diaries ORDER BY createdAt DESC',
   );
 };
@@ -590,7 +657,8 @@ export const searchDiaries = async (
     selectedDate,
     monthFilter,
   );
-  const diaries = await db.getAllAsync<DiaryRow>(
+  const diaries = await readRows<DiaryRow>(
+    'discovery.diaries',
     `SELECT * FROM diaries${whereSql} ORDER BY createdAt DESC`,
     params,
   );
@@ -598,7 +666,8 @@ export const searchDiaries = async (
   const diaryIds = diaries.map((d) => d.id);
   const mediaRows =
     diaryIds.length > 0
-      ? await db.getAllAsync<MediaRow>(
+      ? await readRows<MediaRow>(
+          'discovery.media',
           `SELECT * FROM media WHERE diaryId IN (${diaryIds.map(() => '?').join(',')}) ORDER BY diaryId ASC, position ASC`,
           diaryIds,
         )
@@ -652,7 +721,8 @@ export const getWordFrequency = async (): Promise<Map<string, WordCount>> => {
   // 词云口径固定为「近 30 天全部日记」，与搜索词/标签/时间/日期/月份筛选无关（INV-4）。
   const { start, end } = getWordFrequencyWindow();
 
-  const diaries = await db.getAllAsync<{ content: string }>(
+  const diaries = await readRows<{ content: string }>(
+    'discovery.words',
     'SELECT content FROM diaries WHERE createdAt >= ? AND createdAt <= ?',
     [start, end],
   );
@@ -670,21 +740,22 @@ export const getWordFrequency = async (): Promise<Map<string, WordCount>> => {
 export const createDiary = async (entry: DiaryEntry): Promise<void> => {
   if (!db) throw new Error('Database not initialized');
 
-  await db.withTransactionAsync(async () => {
-    await db!.runAsync(
+  const connection = db;
+  await connection.withTransactionAsync(async () => {
+    await connection.runAsync(
       'INSERT INTO diaries (id, title, content, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)',
       [entry.id, entry.title, entry.content, entry.createdAt, entry.updatedAt],
     );
 
     for (const media of entry.media) {
-      await db!.runAsync(
+      await connection.runAsync(
         'INSERT INTO media (id, diaryId, type, uri, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?)',
         [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0],
       );
     }
 
     for (const tag of entry.tags) {
-      await db!.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
+      await connection.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
         entry.id,
         tag.id,
       ]);
@@ -697,25 +768,26 @@ export const createDiary = async (entry: DiaryEntry): Promise<void> => {
 export const updateDiary = async (entry: DiaryEntry): Promise<void> => {
   if (!db) throw new Error('Database not initialized');
 
-  await db.withTransactionAsync(async () => {
-    await db!.runAsync(
+  const connection = db;
+  await connection.withTransactionAsync(async () => {
+    await connection.runAsync(
       'UPDATE diaries SET title = ?, content = ?, createdAt = ?, updatedAt = ? WHERE id = ?',
       [entry.title, entry.content, entry.createdAt, entry.updatedAt, entry.id],
     );
 
-    await db!.runAsync('DELETE FROM media WHERE diaryId = ?', [entry.id]);
+    await connection.runAsync('DELETE FROM media WHERE diaryId = ?', [entry.id]);
 
     for (const media of entry.media) {
-      await db!.runAsync(
+      await connection.runAsync(
         'INSERT INTO media (id, diaryId, type, uri, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?)',
         [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0],
       );
     }
 
-    await db!.runAsync('DELETE FROM diary_tags WHERE diaryId = ?', [entry.id]);
+    await connection.runAsync('DELETE FROM diary_tags WHERE diaryId = ?', [entry.id]);
 
     for (const tag of entry.tags) {
-      await db!.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
+      await connection.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
         entry.id,
         tag.id,
       ]);
@@ -752,12 +824,13 @@ export const updateMediaThumbnail = async (
 export const deleteDiary = async (id: string): Promise<void> => {
   if (!db) throw new Error('Database not initialized');
 
-  await db.withTransactionAsync(async () => {
-    await db!.runAsync('DELETE FROM diary_tags WHERE diaryId = ?', [id]);
-    await db!.runAsync('DELETE FROM media WHERE diaryId = ?', [id]);
-    await db!.runAsync('DELETE FROM drafts WHERE diaryId = ?', [id]);
-    await db!.runAsync('DELETE FROM drafts WHERE id = ?', [id]);
-    await db!.runAsync('DELETE FROM diaries WHERE id = ?', [id]);
+  const connection = db;
+  await connection.withTransactionAsync(async () => {
+    await connection.runAsync('DELETE FROM diary_tags WHERE diaryId = ?', [id]);
+    await connection.runAsync('DELETE FROM media WHERE diaryId = ?', [id]);
+    await connection.runAsync('DELETE FROM drafts WHERE diaryId = ?', [id]);
+    await connection.runAsync('DELETE FROM drafts WHERE id = ?', [id]);
+    await connection.runAsync('DELETE FROM diaries WHERE id = ?', [id]);
   });
 
   bumpDiaryDataVersion();
@@ -766,39 +839,38 @@ export const deleteDiary = async (id: string): Promise<void> => {
 export const replaceAllData = async (entries: DiaryEntry[], tags: Tag[]): Promise<void> => {
   if (!db) throw new Error('Database not initialized');
 
-  await db.withTransactionAsync(async () => {
-    await db!.runAsync('DELETE FROM diary_tags');
-    await db!.runAsync('DELETE FROM media');
-    await db!.runAsync('DELETE FROM diaries');
-    await db!.runAsync('DELETE FROM tags');
+  const connection = db;
+  await connection.withTransactionAsync(async () => {
+    await connection.runAsync('DELETE FROM diary_tags');
+    await connection.runAsync('DELETE FROM media');
+    await connection.runAsync('DELETE FROM diaries');
+    await connection.runAsync('DELETE FROM tags');
 
     for (const tag of tags) {
-      await db!.runAsync('INSERT INTO tags (id, name, color, createdAt) VALUES (?, ?, ?, ?)', [
-        tag.id,
-        tag.name,
-        tag.color,
-        tag.createdAt,
-      ]);
+      await connection.runAsync(
+        'INSERT INTO tags (id, name, color, createdAt) VALUES (?, ?, ?, ?)',
+        [tag.id, tag.name, tag.color, tag.createdAt],
+      );
     }
 
     for (const entry of entries) {
-      await db!.runAsync(
+      await connection.runAsync(
         'INSERT INTO diaries (id, title, content, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)',
         [entry.id, entry.title, entry.content, entry.createdAt, entry.updatedAt],
       );
 
       for (const media of entry.media) {
-        await db!.runAsync(
+        await connection.runAsync(
           'INSERT INTO media (id, diaryId, type, uri, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?)',
           [media.id, entry.id, media.type, media.uri, media.thumbnail || null, media.position ?? 0],
         );
       }
 
       for (const tag of entry.tags) {
-        await db!.runAsync('INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)', [
-          entry.id,
-          tag.id,
-        ]);
+        await connection.runAsync(
+          'INSERT OR IGNORE INTO diary_tags (diaryId, tagId) VALUES (?, ?)',
+          [entry.id, tag.id],
+        );
       }
     }
   });

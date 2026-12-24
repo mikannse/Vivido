@@ -82,11 +82,17 @@ const mockAdapter = {
       throw error;
     }
   },
-  closeAsync: async () => mockState.db?.close(),
+  closeAsync: async () => {
+    mockState.db?.close();
+    mockState.db = null;
+  },
 };
 
 jest.mock('expo-sqlite', () => ({
-  openDatabaseAsync: jest.fn(async () => mockAdapter),
+  openDatabaseAsync: jest.fn(async () => {
+    mockState.db ??= new MockDatabaseSync(':memory:');
+    return mockAdapter;
+  }),
 }));
 
 const NOW = 1_760_000_000_000;
