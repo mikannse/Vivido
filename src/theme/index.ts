@@ -129,6 +129,9 @@ export const colors = {
 
   // —— 暖色边框 ——
   borderWarm: '#d2c3af',
+  sheet: '#fbf8f1',
+  inkMuted: '#776a5c',
+  accent: '#a74725',
 };
 
 /** 间距刻度（px）。键即像素值，例如 `spacing[16]`；负值用 `-spacing[25]`。 */

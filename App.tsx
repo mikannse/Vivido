@@ -5,6 +5,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import { FontLibraryProvider } from './src/contexts/FontLibrary';
 import { RootStackParamList } from './src/types';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { EditorScreen } from './src/screens/EditorScreen';
@@ -86,6 +87,7 @@ export default function App() {
   // 平台在首次渲染即可确定：Web 仍直接显示「Web 版本暂不可用」，不启动 DB、不挂导航壳。
   const isWeb = Platform.OS === 'web';
   const [fontsLoaded, fontError] = useFonts({
+    NotoSerifSC: require('./assets/NotoSerifSC-Regular.ttf'),
     LXGWWenKaiLite: require('./assets/LXGWWenKaiLite-Regular.ttf'),
     PlayfairDisplay: require('./assets/PlayfairDisplay-VariableFont_wght.ttf'),
     SmileySans: require('./assets/SmileySans-Oblique.ttf'),
@@ -134,28 +136,32 @@ export default function App() {
     <ErrorBoundary>
       <SafeAreaProvider>
         <AppStartupProvider value={startupValue}>
-          <View style={styles.root}>
-            <NavigationContainer>
-              <Stack.Navigator
-                screenOptions={{
-                  headerShown: false,
-                }}
-              >
-                <Stack.Screen name="Home" component={HomeScreen} />
-                <Stack.Screen
-                  name="Editor"
-                  component={EditorScreen}
-                  options={{ presentation: 'modal' }}
-                />
-                <Stack.Screen name="Detail" component={DetailScreen} />
-                <Stack.Screen name="SharePreview" component={SharePreviewScreen} />
-                <Stack.Screen name="Settings" component={SettingsScreen} />
-                <Stack.Screen name="Discovery" component={DiscoveryScreen} />
-              </Stack.Navigator>
-            </NavigationContainer>
-            {startupError ? <StartupErrorView message={startupError} onRetry={retryInit} /> : null}
-          </View>
-          <StatusBar style="auto" />
+          <FontLibraryProvider>
+            <View style={styles.root}>
+              <NavigationContainer>
+                <Stack.Navigator
+                  screenOptions={{
+                    headerShown: false,
+                  }}
+                >
+                  <Stack.Screen name="Home" component={HomeScreen} />
+                  <Stack.Screen
+                    name="Editor"
+                    component={EditorScreen}
+                    options={{ presentation: 'modal' }}
+                  />
+                  <Stack.Screen name="Detail" component={DetailScreen} />
+                  <Stack.Screen name="SharePreview" component={SharePreviewScreen} />
+                  <Stack.Screen name="Settings" component={SettingsScreen} />
+                  <Stack.Screen name="Discovery" component={DiscoveryScreen} />
+                </Stack.Navigator>
+              </NavigationContainer>
+              {startupError ? (
+                <StartupErrorView message={startupError} onRetry={retryInit} />
+              ) : null}
+            </View>
+            <StatusBar style="auto" />
+          </FontLibraryProvider>
         </AppStartupProvider>
       </SafeAreaProvider>
     </ErrorBoundary>

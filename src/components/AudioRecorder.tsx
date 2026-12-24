@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
+import { Text } from './FontText';
 import {
   AudioModule,
   setAudioModeAsync,

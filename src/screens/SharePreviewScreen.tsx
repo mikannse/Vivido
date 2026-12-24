@@ -1,15 +1,16 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
+  Switch,
   TouchableOpacity,
   Dimensions,
   StatusBar,
   ActivityIndicator,
   Linking,
 } from 'react-native';
+import { Text } from '../components/FontText';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,6 +68,7 @@ export const SharePreviewScreen: React.FC = () => {
   const { diaryId } = route.params;
 
   const [diary, setDiary] = useState<DiaryEntry | null>(null);
+  const [includeTitle, setIncludeTitle] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'save' | 'share' | null>(null);
   const [dialog, setDialog] = useState<DialogState>(CLOSED_DIALOG);
@@ -79,6 +81,7 @@ export const SharePreviewScreen: React.FC = () => {
   const mountedRef = useRef(true);
 
   useEffect(() => {
+    setIncludeTitle(true);
     cleanupStaleShareImages();
     getDiaryById(diaryId)
       .then(setDiary)
@@ -236,6 +239,7 @@ export const SharePreviewScreen: React.FC = () => {
     );
   }
 
+  const title = diary.title?.trim();
   const orderedImages = getOrderedMedia(diary.media)
     .filter((m) => m.type === 'image')
     .slice(0, MAX_IMAGES);
@@ -257,15 +261,30 @@ export const SharePreviewScreen: React.FC = () => {
           <View style={styles.headerButton} />
         </View>
 
+        {title ? (
+          <View style={styles.titleOption}>
+            <Text style={styles.optionLabel}>包含日记标题</Text>
+            <Switch
+              accessibilityLabel="包含日记标题"
+              value={includeTitle}
+              onValueChange={setIncludeTitle}
+              disabled={busy !== null}
+              thumbColor={colors.sheet}
+              trackColor={{ false: colors.inkMuted, true: colors.accent }}
+              ios_backgroundColor={colors.inkMuted}
+            />
+          </View>
+        ) : null}
+
         {/* 长图预览：卡片本身即截图目标 */}
         <ScrollView
           style={styles.flex}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View ref={cardRef} collapsable={false} style={styles.card}>
+          <View testID="share-image-card" ref={cardRef} collapsable={false} style={styles.card}>
             {/* 标题 */}
-            <Text style={styles.cardTitle}>{diary.title || '无标题'}</Text>
+            {includeTitle && title ? <Text style={styles.cardTitle}>{title}</Text> : null}
 
             {/* 正文（超长截断） */}
             {diary.content ? (
@@ -434,6 +453,18 @@ const styles = StyleSheet.create({
     fontSize: fontSizes[16],
     color: colors.text,
     fontWeight: '600',
+  },
+  titleOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing[24],
+    paddingVertical: spacing[8],
+  },
+  optionLabel: {
+    fontSize: fontSizes[15],
+    color: colors.text,
+    ...typography.body,
   },
   scrollContent: {
     alignItems: 'center',

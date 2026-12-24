@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Animated } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Dimensions, Animated } from 'react-native';
+import { Text } from './FontText';
 import { Image } from 'expo-image';
 import { MediaItem } from '../types';
 import { getOrderedMedia } from '../utils/media';

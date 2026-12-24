@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  ScrollView,
   Image,
   Linking,
   Alert,
 } from 'react-native';
+import { Text } from '../components/FontText';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,11 +28,21 @@ import { APP_VERSION } from '../constants';
 import { StyledDialog } from '../components/StyledDialog';
 import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
 
+import { useFontLibrary } from '../contexts/FontLibrary';
+
 const LARGE_BACKUP_THRESHOLD_BYTES = 50 * 1024 * 1024;
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Settings'>;
 
 export const SettingsScreen: React.FC = () => {
+  const fonts = useFontLibrary();
+  const fontError = (error: unknown) =>
+    Alert.alert(
+      '无法应用字体',
+      error instanceof Error && error.message.startsWith('请选择')
+        ? error.message
+        : '请检查字体文件是否完整，并重试。',
+    );
   const navigation = useNavigation<NavigationProp>();
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -154,7 +165,34 @@ export const SettingsScreen: React.FC = () => {
         <View style={styles.placeholder} />
       </View>
 
-      <View style={styles.content}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>正文字体</Text>
+          {fonts.choices.map((font) => (
+            <TouchableOpacity
+              key={font.id}
+              style={styles.item}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: fonts.selected === font.id, disabled: fonts.busy }}
+              disabled={fonts.busy}
+              onPress={() => fonts.select(font.id).catch(fontError)}
+            >
+              <Text style={[styles.itemText, styles.itemLeft]}>{font.name}</Text>
+              {fonts.selected === font.id && <Text style={styles.itemValue}>已选</Text>}
+            </TouchableOpacity>
+          ))}
+          <TouchableOpacity
+            style={styles.item}
+            disabled={fonts.busy}
+            onPress={() => fonts.importFont().catch(fontError)}
+          >
+            <View style={styles.itemLeft}>
+              <Text style={styles.itemText}>导入字体文件</Text>
+              <Text style={styles.itemDescription}>支持 .ttf 和 .otf，导入后立即应用</Text>
+            </View>
+            {fonts.busy ? <ActivityIndicator /> : <Text style={styles.arrow}>{'>'}</Text>}
+          </TouchableOpacity>
+        </View>
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>数据备份</Text>
           <TouchableOpacity
@@ -228,7 +266,7 @@ export const SettingsScreen: React.FC = () => {
             <Text style={styles.arrow}>{'>'}</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
 
       {/* No diaries to export dialog */}
       <StyledDialog
@@ -346,8 +384,10 @@ const styles = StyleSheet.create({
   placeholder: {
     width: 40,
   },
-  content: {
+  scroll: {
     flex: 1,
+  },
+  content: {
     padding: spacing[20],
   },
   section: {

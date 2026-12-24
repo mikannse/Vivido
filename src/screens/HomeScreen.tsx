@@ -4,11 +4,11 @@ import {
   FlatList,
   StyleSheet,
   TouchableOpacity,
-  Text,
   RefreshControl,
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import { Text } from '../components/FontText';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';

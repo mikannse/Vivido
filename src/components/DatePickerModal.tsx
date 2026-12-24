@@ -1,7 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   Pressable,
   BackHandler,
 } from 'react-native';
+import { Text } from './FontText';
 import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
 
 const ITEM_HEIGHT = 36;

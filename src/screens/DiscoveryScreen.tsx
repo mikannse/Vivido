@@ -1,15 +1,14 @@
 import React, { useState, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TextInput,
   FlatList,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
   Modal,
 } from 'react-native';
+import { Text, TextInput } from '../components/FontText';
 import type { ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';

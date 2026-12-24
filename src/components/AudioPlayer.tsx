@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text } from './FontText';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { colors, typography, fontSizes, spacing, radius, alpha } from '../theme';
 

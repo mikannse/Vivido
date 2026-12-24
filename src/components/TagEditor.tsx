@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { Text, TextInput } from './FontText';
 import { useFocusEffect } from '@react-navigation/native';
 import { Tag } from '../types';
 import { getAllTags, createTag } from '../services/database';

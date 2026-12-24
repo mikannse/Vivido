@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text } from './FontText';
 import { Image } from 'expo-image';
 import { DiaryEntry } from '../types';
 import {

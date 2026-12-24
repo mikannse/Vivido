@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   StyleSheet,
   TouchableOpacity,
   KeyboardAvoidingView,
@@ -10,8 +8,10 @@ import {
   ScrollView,
   Keyboard,
 } from 'react-native';
+import { Text, TextInput } from '../components/FontText';
 import type {
   NativeSyntheticEvent,
+  TextInput as NativeTextInput,
   TextInputContentSizeChangeEventData,
   TextInputSelectionChangeEventData,
 } from 'react-native';
@@ -163,7 +163,7 @@ export const EditorScreen: React.FC = () => {
 
   // Keyboard avoidance: keep the caret vertically centered while the keyboard is open.
   const scrollRef = useRef<ScrollView>(null);
-  const contentInputRef = useRef<TextInput>(null);
+  const contentInputRef = useRef<NativeTextInput>(null);
   const scrollYRef = useRef(0);
   const contentHeightRef = useRef(0);
   const contentRef = useRef('');

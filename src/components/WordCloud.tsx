@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { Text } from './FontText';
 import { colors, fontSizes, typography, spacing, radius } from '../theme';
 import type { WordFrequency } from '../types';
 

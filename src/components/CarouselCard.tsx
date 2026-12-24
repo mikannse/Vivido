@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { Text } from './FontText';
 import { Image } from 'expo-image';
 import { MediaItem, Tag } from '../types';
 import { getOrderedMedia } from '../utils/media';

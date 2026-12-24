@@ -7,7 +7,7 @@ export type AppStartupState = {
   startupError: string | null;
   /** 重试数据库初始化（仅在错误态生效）。 */
   retryDatabase: () => void;
-  /** 三款自定义字体已加载完成；为 false 时壳文本使用系统字体。 */
+  /** 预置字体已加载完成；为 false 时壳文本使用系统字体。 */
   fontsLoaded: boolean;
   /** 字体加载失败（非阻塞，回退系统字体）。 */
   fontsFailed: boolean;
