@@ -1,7 +1,8 @@
 import React from 'react';
-import { Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text, TouchableOpacity } from 'react-native';
 import { Tag } from '../types';
-import { colors, fontSizes, spacing, radius } from '../theme';
+import { fontSizes, spacing, radius } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface TagChipProps {
   tag: Tag;
@@ -18,6 +19,7 @@ export const TagChip: React.FC<TagChipProps> = ({
   onPress,
   onRemove,
 }) => {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[
@@ -43,7 +45,7 @@ export const TagChip: React.FC<TagChipProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -74,4 +76,4 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: '600',
   },
-});
+}));

@@ -1,18 +1,10 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
 import { Text } from './FontText';
 import { Image } from 'expo-image';
 import { DiaryEntry } from '../types';
-import {
-  colors,
-  fontFamilies,
-  fontSizes,
-  lineHeights,
-  spacing,
-  radius,
-  shadows,
-  alpha,
-} from '../theme';
+import { fontFamilies, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface DiaryCardProps {
   diary: DiaryEntry;
@@ -33,6 +25,7 @@ const formatWeekDay = (timestamp: number): string => {
 };
 
 export const DiaryCard: React.FC<DiaryCardProps> = ({ diary, onPress }) => {
+  const styles = useStyles();
   const { day, month } = formatMonthDay(diary.createdAt);
   const weekDay = formatWeekDay(diary.createdAt);
   const previewContent = diary.content.slice(0, 80) + (diary.content.length > 80 ? '...' : '');
@@ -71,7 +64,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({ diary, onPress }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
@@ -145,4 +138,4 @@ const styles = StyleSheet.create({
     marginLeft: spacing[12],
     backgroundColor: colors.surfaceAlt,
   },
-});
+}));

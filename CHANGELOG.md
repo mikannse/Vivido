@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
+### Added
+
+- Switch between 暖纸 and 夜墨 in Settings. The app remembers the selected theme.
+- Preview built-in and imported diary fonts in Settings and import TTF or OTF files.
+- Revisit entries from the same date in past years on the home screen.
+- Choose whether to include the diary title in a shared image.
+
+### Changed
+
+- Show draft save status and flush pending edits when leaving the editor or switching apps.
+- Show the home screen while startup work finishes and preserve the previous diary while loading the next one.
+- Cache discovery results, streamline diary lists and reuse video posters.
+- Move attachment counts onto media previews to keep diary excerpts readable.
+
+### Fixed
+
+- Recover from invalid SQLite connections and offer a retry when diary details fail to load.
+
 ## [1.0.6] - 2026-12-12
 
 ### Added

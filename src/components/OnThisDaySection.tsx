@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, TouchableOpacity, View } from 'react-native';
 import { Text } from './FontText';
 import {
   ON_THIS_DAY_TITLE,
@@ -8,16 +8,8 @@ import {
   getOnThisDayYearLabel,
   type OnThisDayMatch,
 } from '../utils/onThisDay';
-import {
-  alpha,
-  colors,
-  fontSizes,
-  lineHeights,
-  radius,
-  shadows,
-  spacing,
-  typography,
-} from '../theme';
+import { alpha, fontSizes, lineHeights, radius, spacing, typography } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 import { useAppStartup } from '../contexts/AppStartupContext';
 
 export interface OnThisDaySectionProps {
@@ -56,6 +48,7 @@ export const ON_THIS_DAY_LIST_MAX_HEIGHT = 240;
  * - `on-this-day-entry-title-<id>` 标题 / 「无标题」
  */
 export const OnThisDaySection: React.FC<OnThisDaySectionProps> = ({ matches, onPress }) => {
+  const styles = useStyles();
   const { fontsLoaded, fontsFailed } = useAppStartup();
   const customFontsReady = fontsLoaded && !fontsFailed;
 
@@ -107,7 +100,7 @@ export const OnThisDaySection: React.FC<OnThisDaySectionProps> = ({ matches, onP
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
     backgroundColor: colors.surface,
     borderRadius: radius[16],
@@ -164,4 +157,4 @@ const styles = StyleSheet.create({
     lineHeight: lineHeights[22],
     color: colors.text,
   },
-});
+}));

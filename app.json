@@ -2,7 +2,7 @@
   "expo": {
     "name": "Vivido",
     "slug": "Vivido",
-    "version": "1.0.6",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icons.png",
     "userInterfaceStyle": "light",

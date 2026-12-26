@@ -22,7 +22,7 @@ const directory = () => FS.documentDirectory + 'fonts/';
 const pathFor = (font: ImportedFont) => directory() + font.id + '.' + font.extension;
 
 const LibraryContext = createContext({
-  choices: presets as { id: string; name: string }[],
+  choices: presets as { id: string; name: string; previewAvailable?: boolean }[],
   selected: initial.selected,
   busy: false,
   select: async (_id: string) => {},
@@ -33,6 +33,7 @@ export const useFontLibrary = () => useContext(LibraryContext);
 export function FontLibraryProvider({ children }: { children: React.ReactNode }) {
   const [library, setLibrary] = useState(initial);
   const [busy, setBusy] = useState(true);
+  const [loadedImports, setLoadedImports] = useState<string[]>([]);
   const locked = useRef(true);
   useEffect(() => {
     let active = true;
@@ -46,17 +47,27 @@ export function FontLibraryProvider({ children }: { children: React.ReactNode })
           typeof f.name === 'string' &&
           (f.extension === 'ttf' || f.extension === 'otf'),
       );
+      const loaded = await Promise.all(
+        imports.map(async (font) => {
+          try {
+            await loadAsync(font.id, pathFor(font));
+            return font.id;
+          } catch (error) {
+            console.warn('Failed to restore font', font.id, error);
+            return null;
+          }
+        }),
+      );
+      const available = loaded.filter((id): id is string => id !== null);
       const selected = imports.find((f) => f.id === saved.selected);
       let family: string = fontFamilies.body;
       if (selected) {
-        try {
-          await loadAsync(selected.id, pathFor(selected));
-          family = selected.id;
-        } catch (error) {
-          console.warn('Failed to restore selected font', error);
-        }
+        if (available.includes(selected.id)) family = selected.id;
       } else if (presets.some((f) => f.id === saved.selected)) family = saved.selected;
-      if (active) setLibrary({ selected: family, imports });
+      if (active) {
+        setLoadedImports(available);
+        setLibrary({ selected: family, imports });
+      }
     }
     restore()
       .catch((error) => console.warn('Failed to read font library', error))
@@ -89,7 +100,10 @@ export function FontLibraryProvider({ children }: { children: React.ReactNode })
   const select = (id: string) =>
     run(async () => {
       const font = library.imports.find((f) => f.id === id);
-      if (font) await loadAsync(id, pathFor(font));
+      if (font) {
+        await loadAsync(id, pathFor(font));
+        setLoadedImports((loaded) => (loaded.includes(id) ? loaded : [...loaded, id]));
+      }
       await save({ ...library, selected: id });
     });
   const importFont = () =>
@@ -114,6 +128,7 @@ export function FontLibraryProvider({ children }: { children: React.ReactNode })
         await FS.copyAsync({ from: asset.uri, to: path });
         await loadAsync(font.id, path);
         await save({ selected: font.id, imports: [...library.imports, font] });
+        setLoadedImports((loaded) => [...loaded, font.id]);
       } catch (error) {
         await FS.deleteAsync(path, { idempotent: true });
         throw error;
@@ -122,7 +137,13 @@ export function FontLibraryProvider({ children }: { children: React.ReactNode })
   return (
     <LibraryContext.Provider
       value={{
-        choices: [...presets, ...library.imports],
+        choices: [
+          ...presets,
+          ...library.imports.map((font) => ({
+            ...font,
+            previewAvailable: loadedImports.includes(font.id),
+          })),
+        ],
         selected: library.selected,
         busy,
         select,

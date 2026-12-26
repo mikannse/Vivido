@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Dimensions, TouchableOpacity, Text } from 'react-native';
+import { View, Dimensions, TouchableOpacity, Text } from 'react-native';
 import { Image } from 'expo-image';
 import { MediaItem } from '../types';
 import { FullScreenGallery } from './FullScreenGallery';
 import { getOrderedMedia } from '../utils/media';
 import { VideoPoster } from './VideoPoster';
-import { colors, fontSizes, spacing, radius, shadows, alpha } from '../theme';
+import { fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface MediaViewerProps {
   media: MediaItem[];
@@ -17,6 +18,7 @@ const IMAGE_GAP = spacing[8];
 const IMAGE_SIZE = (width - 32 - IMAGE_GAP * 2) / 3;
 
 export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => {
+  const styles = useStyles();
   const [galleryVisible, setGalleryVisible] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
 
@@ -122,7 +124,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, dateInfo }) => 
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   mediaWrapper: {
     marginTop: spacing[12],
   },
@@ -202,4 +204,4 @@ const styles = StyleSheet.create({
     borderRadius: radius[12],
     backgroundColor: colors.mediaSurface,
   },
-});
+}));

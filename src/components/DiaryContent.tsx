@@ -1,14 +1,12 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { Text } from './FontText';
-import { colors, fontFamilies, fontSizes, lineHeights, spacing } from '../theme';
+import { fontFamilies, fontSizes, lineHeights, spacing } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface Props {
   content: string;
 }
-
-const TEXT_PRIMARY = colors.text;
-const TEXT_MUTED = colors.textWarm;
 
 const SHORT_PARAGRAPH_THRESHOLD = 25;
 
@@ -26,6 +24,7 @@ const isShortParagraph = (text: string): boolean => {
 };
 
 export const DiaryContent: React.FC<Props> = ({ content }) => {
+  const styles = useStyles();
   if (!content.trim()) return null;
 
   const paragraphs = splitIntoParagraphs(content);
@@ -44,13 +43,13 @@ export const DiaryContent: React.FC<Props> = ({ content }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     width: '100%',
   },
   paragraph: {
     fontSize: fontSizes[17],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     lineHeight: lineHeights[34],
     fontFamily: fontFamilies.body,
     letterSpacing: 0.3,
@@ -59,10 +58,10 @@ const styles = StyleSheet.create({
   },
   shortParagraph: {
     textAlign: 'center',
-    color: TEXT_MUTED,
+    color: colors.textWarm,
     fontSize: fontSizes[16],
     lineHeight: lineHeights[32],
     marginBottom: spacing[20],
     marginTop: spacing[4],
   },
-});
+}));

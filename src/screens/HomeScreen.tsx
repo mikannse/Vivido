@@ -2,7 +2,6 @@ import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react'
 import {
   View,
   FlatList,
-  StyleSheet,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
@@ -17,7 +16,8 @@ import { getDiariesPaginated, getDiaryDataVersion } from '../services/database';
 import { getRelativeTimeGroup } from '../utils/date';
 import { usePreference } from '../hooks/usePreference';
 import { PREF_KEYS, setPreference } from '../services/preferences';
-import { colors, typography, fontSizes, spacing, radius, shadows } from '../theme';
+import { typography, fontSizes, spacing, radius } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 import { TimelineCard } from '../components/TimelineCard';
 import { CarouselCard } from '../components/CarouselCard';
 import { HomeSkeleton } from '../components/HomeSkeleton';
@@ -66,6 +66,8 @@ type PendingScrollRestore = {
 };
 
 export const HomeScreen: React.FC = () => {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   // E04.1 启动状态：默认（无 Provider）视为已就绪，既有 Home 独立测试不受影响。
   const { databaseReady, fontsLoaded, fontsFailed } = useAppStartup();
@@ -452,6 +454,7 @@ export const HomeScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.headerButton}
             onPress={toggleLayout}
+            accessibilityRole="button"
             accessibilityLabel="切换浏览布局"
             testID="home-layout-toggle"
           >
@@ -465,6 +468,8 @@ export const HomeScreen: React.FC = () => {
             style={[styles.headerButton, !databaseReady && styles.actionDisabled]}
             onPress={() => navigation.navigate('Discovery')}
             disabled={!databaseReady}
+            accessibilityRole="button"
+            accessibilityLabel="回顾岛"
             testID="home-discovery-button"
           >
             <AppIcon name="compass" size={APP_ICON_SIZE} color={colors.textSecondary} />
@@ -473,6 +478,8 @@ export const HomeScreen: React.FC = () => {
             style={[styles.headerButton, !databaseReady && styles.actionDisabled]}
             onPress={() => navigation.navigate('Settings')}
             disabled={!databaseReady}
+            accessibilityRole="button"
+            accessibilityLabel="设置"
             testID="home-settings-button"
           >
             <AppIcon name="settings" size={APP_ICON_SIZE} color={colors.textSecondary} />
@@ -555,6 +562,8 @@ export const HomeScreen: React.FC = () => {
         onPress={() => navigation.navigate('Editor', {})}
         activeOpacity={0.85}
         disabled={!databaseReady}
+        accessibilityRole="button"
+        accessibilityLabel="写日记"
         testID="home-add-button"
       >
         <Text style={styles.fabText}>+</Text>
@@ -563,7 +572,7 @@ export const HomeScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -591,16 +600,10 @@ const styles = StyleSheet.create({
   headerButton: {
     width: 40,
     height: 40,
-    borderRadius: radius[20],
-    backgroundColor: colors.surfaceAlt,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  settingsButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius[20],
-    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius[14],
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -667,8 +670,8 @@ const styles = StyleSheet.create({
   },
   fabText: {
     fontSize: fontSizes[28],
-    color: colors.surface,
+    color: colors.onPrimary,
     fontWeight: '300',
     marginTop: -spacing[2],
   },
-});
+}));

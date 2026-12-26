@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
 } from 'react-native';
-import { colors, fontSizes, lineHeights, spacing, radius, shadows, alpha } from '../theme';
+import { fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface DialogButton {
   text: string;
@@ -24,12 +25,6 @@ interface StyledDialogProps {
   onDismiss?: () => void;
 }
 
-const BRAND_GOLD = colors.primary;
-const TEXT_PRIMARY = colors.text;
-const TEXT_SECONDARY = colors.textSecondary;
-const BG_CARD = colors.surface;
-const BG_OVERLAY = alpha(colors.black, 0.5);
-
 export const StyledDialog: React.FC<StyledDialogProps> = ({
   visible,
   title,
@@ -37,6 +32,7 @@ export const StyledDialog: React.FC<StyledDialogProps> = ({
   buttons,
   onDismiss,
 }) => {
+  const styles = useStyles();
   // 4+ 个按钮（如未保存弹窗：取消/放弃/存草稿退出/保存）横向排不下，
   // 改为纵向堆叠保证文案可读；≤3 个按钮保持原有横排布局。
   const stacked = buttons.length > 3;
@@ -120,16 +116,16 @@ export const showAlert = (
   console.warn('showAlert is deprecated. Use StyledDialog component directly.');
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   overlay: {
     flex: 1,
-    backgroundColor: BG_OVERLAY,
+    backgroundColor: alpha(colors.black, 0.5),
     justifyContent: 'center',
     alignItems: 'center',
   },
   dialog: {
     width: 280,
-    backgroundColor: BG_CARD,
+    backgroundColor: colors.surface,
     borderRadius: radius[16],
     overflow: 'hidden',
     ...shadows.dialog,
@@ -142,13 +138,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSizes[18],
     fontWeight: '600',
-    color: TEXT_PRIMARY,
+    color: colors.text,
     textAlign: 'center',
     marginBottom: spacing[8],
   },
   message: {
     fontSize: fontSizes[14],
-    color: TEXT_SECONDARY,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: lineHeights[20],
   },
@@ -186,12 +182,12 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   textDefault: {
-    color: BRAND_GOLD,
+    color: colors.primary,
   },
   textCancel: {
-    color: TEXT_SECONDARY,
+    color: colors.textSecondary,
   },
   textDestructive: {
     color: colors.danger,
   },
-});
+}));

@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { Text } from './FontText';
-import { colors, fontSizes, spacing, radius } from '../theme';
+import { fontSizes, spacing, radius } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface EmptyDiscoveryProps {
   type: 'search' | 'filter' | 'general';
@@ -23,6 +24,7 @@ const MESSAGES = {
 };
 
 export const EmptyDiscovery: React.FC<EmptyDiscoveryProps> = ({ type }) => {
+  const styles = useStyles();
   const message = MESSAGES[type];
 
   return (
@@ -36,7 +38,7 @@ export const EmptyDiscovery: React.FC<EmptyDiscoveryProps> = ({ type }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     flex: 1,
     justifyContent: 'center',
@@ -68,4 +70,4 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-});
+}));

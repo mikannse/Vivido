@@ -13,7 +13,8 @@ import { Text } from './FontText';
 import { Image } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { MediaItem } from '../types';
-import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface FullScreenGalleryProps {
   media: MediaItem[];
@@ -71,6 +72,7 @@ export const FullScreenGallery: React.FC<FullScreenGalleryProps> = ({
   onClose,
   dateInfo,
 }) => {
+  const styles = useStyles();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const flatListRef = useRef<FlatList<MediaItem>>(null);
 
@@ -128,7 +130,7 @@ export const FullScreenGallery: React.FC<FullScreenGalleryProps> = ({
         </View>
       );
     },
-    [currentIndex, visible],
+    [currentIndex, visible, styles],
   );
 
   if (!visible || media.length === 0) return null;
@@ -200,7 +202,7 @@ export const FullScreenGallery: React.FC<FullScreenGalleryProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     flex: 1,
     backgroundColor: alpha(colors.galleryBackdrop, 0.98),
@@ -335,4 +337,4 @@ const styles = StyleSheet.create({
     color: alpha(colors.white, 0.4),
     fontFamily: fontFamilies.body,
   },
-});
+}));

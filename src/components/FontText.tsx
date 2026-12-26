@@ -1,5 +1,6 @@
 import React, { useContext } from 'react';
 import {
+  Platform,
   StyleSheet,
   Text as NativeText,
   TextInput as NativeTextInput,
@@ -9,7 +10,8 @@ import {
   type TextStyle,
 } from 'react-native';
 import { BodyFontContext } from '../contexts/BodyFontContext';
-import { fontFamilies } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
+import { alpha, fontFamilies } from '../theme';
 
 function useBodyStyle(style: StyleProp<TextStyle>) {
   const family = useContext(BodyFontContext);
@@ -27,5 +29,16 @@ export const TextInput = React.forwardRef<NativeTextInput, TextInputProps>(funct
   { style, ...props },
   ref,
 ) {
-  return <NativeTextInput {...props} ref={ref} style={useBodyStyle(style)} />;
+  const { dark, colors } = useTheme();
+  return (
+    <NativeTextInput
+      keyboardAppearance={dark ? 'dark' : 'light'}
+      selectionColor={Platform.OS === 'android' ? alpha(colors.primary, 0.35) : colors.primary}
+      selectionHandleColor={colors.primary}
+      cursorColor={colors.primary}
+      {...props}
+      ref={ref}
+      style={useBodyStyle(style)}
+    />
+  );
 });

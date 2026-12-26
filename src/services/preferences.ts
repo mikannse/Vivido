@@ -7,6 +7,7 @@ import { Storage } from 'expo-sqlite/kv-store';
 // getItemSync 首帧同步读，消除"先渲染默认值再跳变"，不违背"无 loading"原则。
 
 export const PREF_KEYS = {
+  theme: 'pref.appearance.theme',
   homeLayout: 'pref.home.layout',
   homeScrollY: 'pref.home.scrollY',
   detailMode: 'pref.detail.mode',

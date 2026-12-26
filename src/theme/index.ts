@@ -98,6 +98,8 @@ export const colors = {
 
   // —— 中性色 ——
   white: '#fff',
+  onPrimary: '#fff',
+  shadow: '#3d2c1e',
   black: '#000',
 
   // —— 暖色文字层级 ——
@@ -133,6 +135,8 @@ export const colors = {
   inkMuted: '#776a5c',
   accent: '#a74725',
 };
+
+type PaletteColors = typeof colors;
 
 /** 间距刻度（px）。键即像素值，例如 `spacing[16]`；负值用 `-spacing[25]`。 */
 export const spacing = {
@@ -191,112 +195,115 @@ export const radius = {
  * 完整阴影样式对象（颜色 + offset + opacity + radius + elevation）。
  * 用 `...shadows.card` 展开；这些预设一一对应当前界面的阴影层级，保持观感不变。
  */
-export const shadows = {
-  /** BrandGlow 品牌光晕（透明度由 `intensity` 动态覆盖，默认 0.15） */
-  glow: {
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 4,
-  },
-  /** DiaryCard 等轻量暖色卡片 */
-  cardSubtle: {
-    shadowColor: colors.text,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  /** TimelineCard 暖色卡片 */
-  card: {
-    shadowColor: colors.text,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  /** CarouselCard 抬升的暖色卡片 */
-  cardElevated: {
-    shadowColor: colors.text,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 5,
-  },
-  /** StyledDialog 弹窗 */
-  dialog: {
-    shadowColor: colors.text,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  /** HomeScreen 新建按钮 */
-  fab: {
-    shadowColor: colors.text,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  /** MediaViewer 单图 / 视频容器 */
-  media: {
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  /** MediaViewer 双图容器 */
-  mediaSubtle: {
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  /** MediaViewer 大格 */
-  mediaTile: {
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  /** MediaViewer 小格 */
-  mediaTileSmall: {
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  /** DetailScreen 播放按钮 */
-  play: {
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  /** TimelineCard 播放按钮 */
-  playSmall: {
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 5,
-  },
-  /** VideoPoster 播放按钮 */
-  playPoster: {
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-} satisfies Record<string, ViewStyle>;
+export const createShadows = (colors: PaletteColors) =>
+  ({
+    /** BrandGlow 品牌光晕（透明度由 `intensity` 动态覆盖，默认 0.15） */
+    glow: {
+      shadowColor: colors.primary,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.15,
+      shadowRadius: 20,
+      elevation: 4,
+    },
+    /** DiaryCard 等轻量暖色卡片 */
+    cardSubtle: {
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    /** TimelineCard 暖色卡片 */
+    card: {
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+      elevation: 4,
+    },
+    /** CarouselCard 抬升的暖色卡片 */
+    cardElevated: {
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.1,
+      shadowRadius: 16,
+      elevation: 5,
+    },
+    /** StyledDialog 弹窗 */
+    dialog: {
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.2,
+      shadowRadius: 16,
+      elevation: 8,
+    },
+    /** HomeScreen 新建按钮 */
+    fab: {
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+    /** MediaViewer 单图 / 视频容器 */
+    media: {
+      shadowColor: colors.primary,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    /** MediaViewer 双图容器 */
+    mediaSubtle: {
+      shadowColor: colors.primary,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    /** MediaViewer 大格 */
+    mediaTile: {
+      shadowColor: colors.primary,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.12,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    /** MediaViewer 小格 */
+    mediaTileSmall: {
+      shadowColor: colors.primary,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 1,
+    },
+    /** DetailScreen 播放按钮 */
+    play: {
+      shadowColor: colors.black,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+    /** TimelineCard 播放按钮 */
+    playSmall: {
+      shadowColor: colors.black,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.25,
+      shadowRadius: 6,
+      elevation: 5,
+    },
+    /** VideoPoster 播放按钮 */
+    playPoster: {
+      shadowColor: colors.black,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.28,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+  }) satisfies Record<string, ViewStyle>;
+
+export const shadows = createShadows(colors);
 
 /**
  * 将十六进制颜色转换为 rgba 字符串，用于需要 alpha 透明度的场景。

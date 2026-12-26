@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
 import { MediaItem } from '../types';
 import { assignMediaPositions } from '../utils/media';
 import { VideoPoster } from './VideoPoster';
 import { AudioPlayer } from './AudioPlayer';
-import { colors, fontSizes, spacing, radius, alpha } from '../theme';
+import { fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface MediaPickerProps {
   media: MediaItem[];
@@ -13,6 +14,7 @@ interface MediaPickerProps {
 }
 
 export const MediaPicker: React.FC<MediaPickerProps> = ({ media, onMediaChange }) => {
+  const styles = useStyles();
   const removeMedia = (id: string) => {
     onMediaChange(assignMediaPositions(media.filter((m) => m.id !== id)));
   };
@@ -64,7 +66,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ media, onMediaChange }
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     marginTop: spacing[8],
   },
@@ -91,7 +93,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 4,
     right: 4,
-    backgroundColor: alpha(colors.text, 0.7),
+    backgroundColor: alpha(colors.black, 0.7),
     width: 24,
     height: 24,
     borderRadius: radius[12],
@@ -99,7 +101,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   removeText: {
-    color: colors.surface,
+    color: colors.white,
     fontSize: fontSizes[12],
     fontWeight: '600',
   },
@@ -107,14 +109,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 6,
     left: 6,
-    backgroundColor: alpha(colors.text, 0.6),
+    backgroundColor: alpha(colors.black, 0.6),
     paddingHorizontal: spacing[6],
     paddingVertical: spacing[2],
     borderRadius: radius[4],
   },
   videoBadgeText: {
-    color: colors.surface,
+    color: colors.white,
     fontSize: fontSizes[10],
     fontWeight: '500',
   },
-});
+}));

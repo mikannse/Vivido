@@ -9,7 +9,8 @@ import {
   BackHandler,
 } from 'react-native';
 import { Text } from './FontText';
-import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 const ITEM_HEIGHT = 36;
 const VISIBLE_ITEMS = 5;
@@ -45,6 +46,7 @@ const WheelColumn: React.FC<{
   onChange: (value: number) => void;
   format?: (v: number) => string;
 }> = React.memo(({ data, selectedValue, onChange, format }) => {
+  const styles = useStyles();
   const scrollRef = useRef<ScrollView>(null);
   const isDragging = useRef(false);
 
@@ -130,6 +132,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const styles = useStyles();
   const [year, setYear] = useState(date.getFullYear());
   const [month, setMonth] = useState(date.getMonth() + 1);
   const [day, setDay] = useState(date.getDate());
@@ -205,10 +208,10 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: alpha(colors.text, 0.4),
+    backgroundColor: alpha(colors.black, 0.4),
   },
   container: {
     position: 'absolute',
@@ -285,7 +288,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: PADDING_COUNT * ITEM_HEIGHT,
     backgroundColor: colors.paper,
-    opacity: 0.92,
+    opacity: 0.65,
   },
   maskBottom: {
     position: 'absolute',
@@ -306,4 +309,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: alpha(colors.primary, 0.2),
   },
-});
+}));

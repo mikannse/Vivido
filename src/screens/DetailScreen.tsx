@@ -1,13 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-  FlatList,
-  StatusBar,
-} from 'react-native';
+import { View, ScrollView, TouchableOpacity, Dimensions, FlatList } from 'react-native';
 import { Text } from '../components/FontText';
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -24,16 +16,8 @@ import { DiaryContent } from '../components/DiaryContent';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { usePreference } from '../hooks/usePreference';
 import { PREF_KEYS } from '../services/preferences';
-import {
-  colors,
-  fontFamilies,
-  fontSizes,
-  lineHeights,
-  spacing,
-  radius,
-  shadows,
-  alpha,
-} from '../theme';
+import { fontFamilies, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Detail'>;
 type DetailRouteProp = RouteProp<RootStackParamList, 'Detail'>;
@@ -46,13 +30,8 @@ type LoadError = {
 };
 
 const { width } = Dimensions.get('window');
-const BRAND_GOLD = colors.primary;
 
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 50 };
-const TEXT_PRIMARY = colors.text;
-const TEXT_SECONDARY = colors.textWarm;
-const TEXT_MUTED = colors.textMuted;
-const PAPER_BG = colors.paper;
 
 const formatDateFull = (timestamp: number): string => {
   const date = new Date(timestamp);
@@ -66,6 +45,7 @@ const formatDateFull = (timestamp: number): string => {
 
 // Artistic date header component
 const ArtisticDateHeader = ({ timestamp }: { timestamp: number }) => {
+  const styles = useStyles();
   const date = new Date(timestamp);
   const day = date.getDate();
   const month = date.toLocaleDateString('zh-CN', { month: 'long' });
@@ -86,13 +66,17 @@ const ArtisticDateHeader = ({ timestamp }: { timestamp: number }) => {
 };
 
 // Watermark component
-const VividoWatermark = () => (
-  <View style={styles.watermark}>
-    <Text style={styles.watermarkText}>Vivido</Text>
-  </View>
-);
+const VividoWatermark = () => {
+  const styles = useStyles();
+  return (
+    <View style={styles.watermark}>
+      <Text style={styles.watermarkText}>Vivido</Text>
+    </View>
+  );
+};
 
 export const DetailScreen: React.FC = () => {
+  const styles = useStyles();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<DetailRouteProp>();
   const { diaryId } = route.params;
@@ -366,8 +350,6 @@ export const DetailScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-
       {showProgress ? (
         <View
           testID="detail-loading-progress"
@@ -605,10 +587,10 @@ export const DetailScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
     flex: 1,
-    backgroundColor: PAPER_BG,
+    backgroundColor: colors.paper,
   },
   loading: {
     flex: 1,
@@ -617,22 +599,22 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: fontSizes[16],
-    color: TEXT_SECONDARY,
+    color: colors.textWarm,
   },
   emptyTitle: {
     fontSize: fontSizes[16],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     marginBottom: spacing[16],
   },
   retryButton: {
     paddingHorizontal: spacing[18],
     paddingVertical: spacing[10],
     borderRadius: radius.pill,
-    backgroundColor: BRAND_GOLD,
+    backgroundColor: colors.primary,
   },
   retryText: {
     fontSize: fontSizes[14],
-    color: colors.white,
+    color: colors.onPrimary,
     fontWeight: '600',
   },
   errorActions: {
@@ -649,7 +631,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: fontSizes[14],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontWeight: '600',
   },
   progressOverlay: {
@@ -664,7 +646,7 @@ const styles = StyleSheet.create({
   progressBar: {
     height: 3,
     width: '45%',
-    backgroundColor: BRAND_GOLD,
+    backgroundColor: colors.primary,
   },
   errorBanner: {
     flexDirection: 'row',
@@ -680,17 +662,17 @@ const styles = StyleSheet.create({
   errorBannerText: {
     flex: 1,
     fontSize: fontSizes[13],
-    color: TEXT_PRIMARY,
+    color: colors.text,
   },
   errorRetryButton: {
     paddingHorizontal: spacing[14],
     paddingVertical: spacing[6],
     borderRadius: radius.pill,
-    backgroundColor: BRAND_GOLD,
+    backgroundColor: colors.primary,
   },
   errorRetryText: {
     fontSize: fontSizes[13],
-    color: colors.white,
+    color: colors.onPrimary,
     fontWeight: '600',
   },
   blurBackground: {
@@ -734,7 +716,7 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: fontSizes[16],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     fontWeight: '500',
   },
   headerActions: {
@@ -753,11 +735,11 @@ const styles = StyleSheet.create({
   },
   navButtonText: {
     fontSize: fontSizes[14],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontWeight: '500',
   },
   navButtonTextDisabled: {
-    color: TEXT_MUTED,
+    color: colors.textMuted,
   },
   actionButton: {
     paddingVertical: spacing[4],
@@ -767,7 +749,7 @@ const styles = StyleSheet.create({
   },
   editText: {
     fontSize: fontSizes[16],
-    color: BRAND_GOLD,
+    color: colors.primary,
   },
   deleteText: {
     fontSize: fontSizes[16],
@@ -805,14 +787,14 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: radius[36],
-    backgroundColor: BRAND_GOLD,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadows.play,
   },
   playIcon: {
     fontSize: fontSizes[28],
-    color: colors.white,
+    color: colors.onPrimary,
     marginLeft: spacing[4],
   },
   pageIndicator: {
@@ -832,7 +814,7 @@ const styles = StyleSheet.create({
     backgroundColor: alpha(colors.white, 0.4),
   },
   activeDot: {
-    backgroundColor: BRAND_GOLD,
+    backgroundColor: colors.primary,
     width: 20,
   },
   contentStack: {
@@ -845,14 +827,14 @@ const styles = StyleSheet.create({
   },
   quickDate: {
     fontSize: fontSizes[13],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontFamily: fontFamilies.body,
     marginBottom: spacing[10],
     letterSpacing: 0.5,
   },
   quickTitle: {
     fontSize: fontSizes[19],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     fontFamily: fontFamilies.body,
     fontWeight: '600',
     marginBottom: spacing[8],
@@ -860,7 +842,7 @@ const styles = StyleSheet.create({
   },
   quickContent: {
     fontSize: fontSizes[16],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     fontFamily: fontFamilies.body,
     lineHeight: lineHeights[27],
     letterSpacing: 0.2,
@@ -887,7 +869,7 @@ const styles = StyleSheet.create({
   },
   tagText: {
     fontSize: fontSizes[12],
-    color: TEXT_SECONDARY,
+    color: colors.textWarm,
     fontFamily: fontFamilies.body,
   },
   artisticDateContainer: {
@@ -902,7 +884,7 @@ const styles = StyleSheet.create({
   artisticDay: {
     fontSize: fontSizes[64],
     fontWeight: '700',
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontFamily: fontFamilies.appName,
     lineHeight: lineHeights[72],
   },
@@ -917,12 +899,12 @@ const styles = StyleSheet.create({
   },
   artisticMonth: {
     fontSize: fontSizes[20],
-    color: TEXT_SECONDARY,
+    color: colors.textWarm,
     fontFamily: fontFamilies.body,
   },
   artisticYear: {
     fontSize: fontSizes[16],
-    color: TEXT_MUTED,
+    color: colors.textMuted,
     fontFamily: fontFamilies.body,
     marginTop: spacing[4],
   },
@@ -943,14 +925,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSizes[26],
     fontWeight: '600',
-    color: TEXT_PRIMARY,
+    color: colors.text,
     lineHeight: lineHeights[38],
     fontFamily: fontFamilies.body,
     letterSpacing: 1,
   },
   contentText: {
     fontSize: fontSizes[17],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     lineHeight: lineHeights[32],
     fontFamily: fontFamilies.body,
     letterSpacing: 0.3,
@@ -968,14 +950,14 @@ const styles = StyleSheet.create({
   },
   updatedText: {
     fontSize: fontSizes[12],
-    color: TEXT_MUTED,
+    color: colors.textMuted,
     textAlign: 'center',
     marginTop: spacing[8],
     fontStyle: 'italic',
   },
   charCount: {
     fontSize: fontSizes[12],
-    color: TEXT_MUTED,
+    color: colors.textMuted,
     textAlign: 'right',
     marginTop: spacing[12],
   },
@@ -1000,13 +982,13 @@ const styles = StyleSheet.create({
   },
   bottomNavText: {
     fontSize: fontSizes[15],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontWeight: '500',
   },
   bottomNavTextDisabled: {
-    color: TEXT_MUTED,
+    color: colors.textMuted,
   },
   bottomPadding: {
     height: 40,
   },
-});
+}));

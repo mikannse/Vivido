@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { colors, spacing, radius } from '../theme';
+import { View } from 'react-native';
+import { spacing, radius } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 const SKELETON_BLOCKS = [0, 1, 2, 3];
 
@@ -15,20 +16,23 @@ type HomeSkeletonProps = {
  * 只占据列表区域（不覆盖头部），不含任何文本，因此字体尚未就绪时也不依赖自定义字体，
  * 也不会出现「加载中...」文案。样式沿用当前页面的暖色值与圆角，E06 统一 token 后再迁移。
  */
-export const HomeSkeleton: React.FC<HomeSkeletonProps> = ({ width }) => (
-  <View testID="home-skeleton" style={[styles.container, width !== undefined && { width }]}>
-    {SKELETON_BLOCKS.map((block) => (
-      <View key={block} testID={`home-skeleton-block-${block}`} style={styles.card}>
-        <View style={styles.dateLine} />
-        <View style={styles.titleLine} />
-        <View style={styles.bodyLine} />
-        <View style={styles.bodyLineShort} />
-      </View>
-    ))}
-  </View>
-);
+export const HomeSkeleton: React.FC<HomeSkeletonProps> = ({ width }) => {
+  const styles = useStyles();
+  return (
+    <View testID="home-skeleton" style={[styles.container, width !== undefined && { width }]}>
+      {SKELETON_BLOCKS.map((block) => (
+        <View key={block} testID={`home-skeleton-block-${block}`} style={styles.card}>
+          <View style={styles.dateLine} />
+          <View style={styles.titleLine} />
+          <View style={styles.bodyLine} />
+          <View style={styles.bodyLineShort} />
+        </View>
+      ))}
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     paddingHorizontal: spacing[20],
     paddingTop: spacing[18],
@@ -64,4 +68,4 @@ const styles = StyleSheet.create({
     borderRadius: radius[6],
     backgroundColor: colors.skeletonBarSoft,
   },
-});
+}));

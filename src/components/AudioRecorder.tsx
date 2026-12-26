@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
 import { Text } from './FontText';
 import {
   AudioModule,
@@ -9,7 +9,8 @@ import {
 } from 'expo-audio';
 import type { RecorderState } from 'expo-audio';
 import { getInfoAsync, deleteAsync } from 'expo-file-system/legacy';
-import { colors, typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 
 // 绕过 useAudioRecorder（它在渲染阶段通过 useReleasingSharedObject
 // 创建原生对象，在 Android 上可能导致 "shared object already released" 崩溃）。
@@ -37,6 +38,8 @@ const formatDuration = (millis: number): string => {
  * 由父组件经 storage.saveMedia 落盘，继承现有媒体管道。
  */
 export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onClose, onRecorded }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
   // 用 ref 持有 recorder 实例，避免渲染阶段创建原生对象
   const recorderRef = useRef<any>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -293,7 +296,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onClose, onRecorde
                   disabled={busy}
                 >
                   {busy ? (
-                    <ActivityIndicator size="small" color={colors.surface} />
+                    <ActivityIndicator size="small" color={colors.onPrimary} />
                   ) : (
                     <Text style={styles.primaryButtonText}>完成</Text>
                   )}
@@ -307,10 +310,10 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({ onClose, onRecorde
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   overlay: {
     flex: 1,
-    backgroundColor: alpha(colors.text, 0.5),
+    backgroundColor: alpha(colors.black, 0.5),
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -389,7 +392,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     ...typography.body,
     fontSize: fontSizes[15],
-    color: colors.surface,
+    color: colors.onPrimary,
     fontWeight: '600',
   },
-});
+}));

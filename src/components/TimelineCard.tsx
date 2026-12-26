@@ -1,19 +1,11 @@
 import React, { useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Dimensions, Animated } from 'react-native';
+import { View, TouchableOpacity, Dimensions, Animated } from 'react-native';
 import { Text } from './FontText';
 import { Image } from 'expo-image';
 import { MediaItem } from '../types';
 import { getOrderedMedia } from '../utils/media';
-import {
-  colors,
-  typography,
-  fontSizes,
-  lineHeights,
-  spacing,
-  radius,
-  shadows,
-  alpha,
-} from '../theme';
+import { typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 import { useAppStartup } from '../contexts/AppStartupContext';
 import { VideoPoster } from './VideoPoster';
 
@@ -32,11 +24,6 @@ const { width } = Dimensions.get('window');
 const CARD_WIDTH = width - 32;
 const MEDIA_HEIGHT = CARD_WIDTH * 0.55;
 
-// Brand colors
-const BRAND_GOLD = colors.primary;
-const TEXT_PRIMARY = colors.text;
-const TEXT_SECONDARY = colors.textSecondary;
-
 const formatMonthDay = (timestamp: number): { day: string; month: string } => {
   const date = new Date(timestamp);
   return {
@@ -51,22 +38,29 @@ const formatWeekDay = (timestamp: number): string => {
 };
 
 // Single full-width image layout
-const SingleMediaLayout = ({ uri, onPress }: { uri: string; onPress: () => void }) => (
-  <TouchableOpacity onPress={onPress} activeOpacity={0.95}>
-    <Image source={{ uri }} style={styles.singleMedia} contentFit="cover" />
-  </TouchableOpacity>
-);
+const SingleMediaLayout = ({ uri, onPress }: { uri: string; onPress: () => void }) => {
+  const styles = useStyles();
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.95}>
+      <Image source={{ uri }} style={styles.singleMedia} contentFit="cover" />
+    </TouchableOpacity>
+  );
+};
 
 // Two images side by side
-const DuoMediaLayout = ({ media, onPress }: { media: MediaItem[]; onPress: () => void }) => (
-  <TouchableOpacity onPress={onPress} activeOpacity={0.95} style={styles.duoContainer}>
-    <Image source={{ uri: media[0].uri }} style={styles.duoImage} contentFit="cover" />
-    <Image source={{ uri: media[1].uri }} style={styles.duoImage} contentFit="cover" />
-  </TouchableOpacity>
-);
+const DuoMediaLayout = ({ media, onPress }: { media: MediaItem[]; onPress: () => void }) => {
+  const styles = useStyles();
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.95} style={styles.duoContainer}>
+      <Image source={{ uri: media[0].uri }} style={styles.duoImage} contentFit="cover" />
+      <Image source={{ uri: media[1].uri }} style={styles.duoImage} contentFit="cover" />
+    </TouchableOpacity>
+  );
+};
 
 // Grid collage: 1 large + 2 small
 const CollageLayout = ({ media, onPress }: { media: MediaItem[]; onPress: () => void }) => {
+  const styles = useStyles();
   const mainImage = media[0];
   const subImages = media.slice(1, 3);
 
@@ -88,16 +82,20 @@ const CollageLayout = ({ media, onPress }: { media: MediaItem[]; onPress: () => 
 };
 
 // Video indicator overlay
-const VideoIndicator = () => (
-  <View style={styles.videoIndicator}>
-    <View style={styles.goldCircle}>
-      <Text style={styles.playIcon}>▶</Text>
+const VideoIndicator = () => {
+  const styles = useStyles();
+  return (
+    <View style={styles.videoIndicator}>
+      <View style={styles.goldCircle}>
+        <Text style={styles.playIcon}>▶</Text>
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 // Artistic date display
 const ArtisticDate = ({ timestamp, customFonts }: { timestamp: number; customFonts: boolean }) => {
+  const styles = useStyles();
   const { day, month } = formatMonthDay(timestamp);
   const weekDay = formatWeekDay(timestamp);
 
@@ -113,6 +111,7 @@ const ArtisticDate = ({ timestamp, customFonts }: { timestamp: number; customFon
 };
 
 export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) => {
+  const styles = useStyles();
   // E04.1: 字体仍在加载或已加载失败时，卡片文本显式退回系统字体；字体就绪后同一实例切回自定义字体。
   const { fontsLoaded, fontsFailed } = useAppStartup();
   const customFontsReady = fontsLoaded && !fontsFailed;
@@ -125,6 +124,13 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) =>
   const hasVideo = videos.length > 0;
   const hasAudio = audios.length > 0;
   const totalMedia = orderedMedia.length;
+
+  const mediaBadge =
+    totalMedia > 1 ? (
+      <View style={styles.mediaCountBadge} pointerEvents="none">
+        <Text style={styles.mediaCountText}>{totalMedia} 个附件</Text>
+      </View>
+    ) : null;
 
   const previewContent =
     diary.content.length > 60 ? diary.content.slice(0, 60) + '...' : diary.content;
@@ -175,6 +181,7 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) =>
           <View style={styles.mediaContainer}>
             {renderMedia()}
             {hasVideo && <VideoIndicator />}
+            {mediaBadge}
           </View>
         )}
 
@@ -188,6 +195,7 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) =>
               enableGeneratedThumbnail
               style={styles.singleMedia}
             />
+            {mediaBadge}
           </View>
         )}
 
@@ -214,20 +222,13 @@ export const TimelineCard: React.FC<TimelineCardProps> = ({ diary, onPress }) =>
               </View>
             )}
           </View>
-
-          {/* Media count badge */}
-          {totalMedia > 0 && (
-            <View style={styles.mediaCountBadge}>
-              <Text style={styles.mediaCountText}>{totalMedia}</Text>
-            </View>
-          )}
         </View>
       </TouchableOpacity>
     </Animated.View>
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
     width: CARD_WIDTH,
     backgroundColor: colors.surface,
@@ -282,14 +283,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius[22],
-    backgroundColor: BRAND_GOLD,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadows.playSmall,
   },
   playIcon: {
     fontSize: fontSizes[16],
-    color: colors.white,
+    color: colors.onPrimary,
     marginLeft: spacing[2],
   },
   content: {
@@ -300,13 +301,16 @@ const styles = StyleSheet.create({
   },
   artisticDate: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    marginRight: spacing[14],
+    alignItems: 'center',
+    marginRight: spacing[12],
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+    paddingRight: spacing[12],
   },
   dayNumber: {
     fontSize: fontSizes[28],
     fontWeight: '700',
-    color: BRAND_GOLD,
+    color: colors.primary,
     lineHeight: lineHeights[32],
   },
   dateRight: {
@@ -314,11 +318,11 @@ const styles = StyleSheet.create({
   },
   monthText: {
     fontSize: fontSizes[13],
-    color: TEXT_SECONDARY,
+    color: colors.textSecondary,
   },
   weekDayText: {
     fontSize: fontSizes[11],
-    color: TEXT_SECONDARY,
+    color: colors.textSecondary,
     marginTop: spacing[1],
   },
   textContent: {
@@ -327,13 +331,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSizes[17],
     fontWeight: '600',
-    color: TEXT_PRIMARY,
+    color: colors.text,
     marginBottom: spacing[6],
     lineHeight: lineHeights[22],
   },
   preview: {
     fontSize: fontSizes[14],
-    color: TEXT_SECONDARY,
+    color: colors.textSecondary,
     lineHeight: lineHeights[20],
   },
   audioTag: {
@@ -346,20 +350,20 @@ const styles = StyleSheet.create({
   },
   audioTagText: {
     fontSize: fontSizes[11],
-    color: BRAND_GOLD,
+    color: colors.primary,
   },
   mediaCountBadge: {
     position: 'absolute',
-    bottom: 16,
-    right: 16,
-    backgroundColor: alpha(colors.primary, 0.12),
+    top: 12,
+    right: 12,
+    backgroundColor: alpha(colors.black, 0.65),
     paddingHorizontal: spacing[8],
     paddingVertical: spacing[4],
     borderRadius: radius[10],
   },
   mediaCountText: {
     fontSize: fontSizes[12],
-    color: BRAND_GOLD,
+    color: colors.white,
     fontWeight: '600',
   },
-});
+}));

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
 import { Text } from './FontText';
 import { DiaryEntry } from '../types';
-import { colors, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 export interface DiscoveryRowProps {
   diary: DiaryEntry;
@@ -50,6 +51,7 @@ export const areDiscoveryRowPropsEqual = (
 };
 
 const DiscoveryRowComponent: React.FC<DiscoveryRowProps> = ({ diary, onPress }) => {
+  const styles = useStyles();
   const handlePress = () => onPress(diary.id);
 
   return (
@@ -81,7 +83,7 @@ DiscoveryRowComponent.displayName = 'DiscoveryRow';
 
 export const DiscoveryRow = React.memo(DiscoveryRowComponent, areDiscoveryRowPropsEqual);
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   diaryItem: {
     backgroundColor: colors.surface,
     borderRadius: radius[12],
@@ -115,4 +117,4 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: radius[4],
   },
-});
+}));

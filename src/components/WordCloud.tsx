@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, TouchableOpacity, ScrollView } from 'react-native';
 import { Text } from './FontText';
-import { colors, fontSizes, typography, spacing, radius } from '../theme';
+import { fontSizes, typography, spacing, radius } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 import type { WordFrequency } from '../types';
 
 interface WordCloudProps {
@@ -19,6 +20,8 @@ const WORD_FONT_SIZES: Record<WordFrequency['level'], number> = {
 };
 
 export const WordCloud: React.FC<WordCloudProps> = ({ data, onWordPress }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
   if (data.length === 0) {
     return null;
   }
@@ -27,7 +30,7 @@ export const WordCloud: React.FC<WordCloudProps> = ({ data, onWordPress }) => {
   const getColor = (level: 1 | 2 | 3 | 4 | 5): string => {
     switch (level) {
       case 1:
-        return colors.border;
+        return colors.textMuted;
       case 2:
         return colors.textTertiary;
       case 3:
@@ -66,7 +69,7 @@ export const WordCloud: React.FC<WordCloudProps> = ({ data, onWordPress }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     backgroundColor: colors.surface,
     borderRadius: radius[12],
@@ -85,4 +88,4 @@ const styles = StyleSheet.create({
     ...typography.body,
     marginHorizontal: spacing[4],
   },
-});
+}));

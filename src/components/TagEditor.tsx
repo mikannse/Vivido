@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, TouchableOpacity, ScrollView } from 'react-native';
 import { Text, TextInput } from './FontText';
 import { useFocusEffect } from '@react-navigation/native';
 import { Tag } from '../types';
 import { getAllTags, createTag } from '../services/database';
-import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 
 interface TagEditorProps {
   selectedTags: Tag[];
@@ -12,6 +13,8 @@ interface TagEditorProps {
 }
 
 export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange }) => {
+  const styles = useStyles();
+  const { colors, dark } = useTheme();
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [showInput, setShowInput] = useState(false);
   const [newTagName, setNewTagName] = useState('');
@@ -111,8 +114,10 @@ export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange
               style={[styles.tag, { backgroundColor: tag.color + '20', borderColor: tag.color }]}
               onPress={() => handleRemoveSelectedTag(tag.id)}
             >
-              <Text style={[styles.tagText, { color: tag.color }]}>{tag.name}</Text>
-              <Text style={[styles.removeIcon, { color: tag.color }]}>×</Text>
+              <Text style={[styles.tagText, { color: dark ? colors.text : tag.color }]}>
+                {tag.name}
+              </Text>
+              <Text style={[styles.removeIcon, { color: dark ? colors.text : tag.color }]}>×</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -128,7 +133,9 @@ export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange
                 style={[styles.availableTag, { borderColor: tag.color }]}
                 onPress={() => handleAddTag(tag)}
               >
-                <Text style={[styles.availableTagText, { color: tag.color }]}>+ {tag.name}</Text>
+                <Text style={[styles.availableTagText, { color: dark ? colors.text : tag.color }]}>
+                  + {tag.name}
+                </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -138,17 +145,11 @@ export const TagEditor: React.FC<TagEditorProps> = ({ selectedTags, onTagsChange
   );
 };
 
-const PAPER_BG = colors.paper;
-const TEXT_PRIMARY = colors.text;
-const TEXT_SECONDARY = colors.textWarm;
-const TEXT_MUTED = colors.textMuted;
-const BRAND_GOLD = colors.primary;
-
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     paddingHorizontal: spacing[16],
     paddingTop: spacing[20],
-    backgroundColor: PAPER_BG,
+    backgroundColor: colors.paper,
   },
   header: {
     flexDirection: 'row',
@@ -159,12 +160,12 @@ const styles = StyleSheet.create({
   label: {
     fontSize: fontSizes[14],
     fontWeight: '600',
-    color: TEXT_SECONDARY,
+    color: colors.textWarm,
     fontFamily: fontFamilies.body,
   },
   addButton: {
     fontSize: fontSizes[14],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontWeight: '500',
     fontFamily: fontFamilies.body,
   },
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     height: 40,
     fontSize: fontSizes[14],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     borderWidth: 1,
     borderColor: alpha(colors.primary, 0.15),
     fontFamily: fontFamilies.body,
@@ -193,7 +194,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   createButtonText: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontSize: fontSizes[14],
     fontWeight: '500',
     fontFamily: fontFamilies.body,
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
   },
   availableLabel: {
     fontSize: fontSizes[12],
-    color: TEXT_MUTED,
+    color: colors.textMuted,
     marginBottom: spacing[8],
     fontFamily: fontFamilies.body,
   },
@@ -241,4 +242,4 @@ const styles = StyleSheet.create({
   availableTagText: {
     fontSize: fontSizes[13],
   },
-});
+}));

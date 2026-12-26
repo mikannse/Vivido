@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
-  StyleSheet,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
@@ -50,16 +49,11 @@ import { formatDateInputValue, getWeekDayLabel, parseDateInputValue } from '../u
 import { computeCaretCenteredScrollOffset } from '../utils/caretScroll';
 import { useDraftAutosave } from '../hooks/useDraftAutosave';
 import { getDraftSignature, pickDraftFields, type DraftFields } from '../utils/draftAutosave';
-import { colors, fontFamilies, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { fontFamilies, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Editor'>;
 type EditorRouteProp = RouteProp<RootStackParamList, 'Editor'>;
-
-const PAPER_BG = colors.paper;
-const TEXT_PRIMARY = colors.text;
-const TEXT_SECONDARY = colors.textWarm;
-const TEXT_MUTED = colors.textMuted;
-const BRAND_GOLD = colors.primary;
 
 // 与 styles.contentInput 的 paddingVertical / lineHeight 保持一致：
 // 光标居中的位置由这两个值推算。
@@ -75,6 +69,8 @@ interface PosterJob {
 }
 
 export const EditorScreen: React.FC = () => {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<EditorRouteProp>();
   const diaryId = route.params?.diaryId;
@@ -1311,10 +1307,10 @@ export const EditorScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   mainContainer: {
     flex: 1,
-    backgroundColor: PAPER_BG,
+    backgroundColor: colors.paper,
   },
   contentContainer: {
     flex: 1,
@@ -1335,7 +1331,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing[16],
     paddingVertical: spacing[12],
-    backgroundColor: PAPER_BG,
+    backgroundColor: colors.paper,
     borderBottomWidth: 1,
     borderBottomColor: alpha(colors.primary, 0.1),
   },
@@ -1345,12 +1341,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: fontSizes[17],
     fontWeight: '600',
-    color: TEXT_PRIMARY,
+    color: colors.text,
     fontFamily: fontFamilies.body,
   },
   cancelText: {
     fontSize: fontSizes[16],
-    color: TEXT_SECONDARY,
+    color: colors.textWarm,
     fontFamily: fontFamilies.body,
   },
   saveButton: {
@@ -1358,7 +1354,7 @@ const styles = StyleSheet.create({
   },
   saveText: {
     fontSize: fontSizes[16],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontWeight: '600',
     fontFamily: fontFamilies.body,
   },
@@ -1373,11 +1369,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing[6],
     paddingBottom: spacing[2],
     alignItems: 'flex-end',
-    backgroundColor: PAPER_BG,
+    backgroundColor: colors.paper,
   },
   draftStatusText: {
     fontSize: fontSizes[12],
-    color: TEXT_MUTED,
+    color: colors.textMuted,
     fontFamily: fontFamilies.body,
   },
   draftStatusError: {
@@ -1390,18 +1386,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[20],
     paddingTop: spacing[16],
     paddingBottom: spacing[12],
-    backgroundColor: PAPER_BG,
+    backgroundColor: colors.paper,
     marginTop: spacing[8],
   },
   dateText: {
     fontSize: fontSizes[15],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontWeight: '500',
     fontFamily: fontFamilies.body,
   },
   charCount: {
     fontSize: fontSizes[12],
-    color: TEXT_MUTED,
+    color: colors.textMuted,
     fontFamily: fontFamilies.body,
   },
   editorArea: {
@@ -1414,7 +1410,7 @@ const styles = StyleSheet.create({
   titleInput: {
     fontSize: fontSizes[22],
     fontWeight: '600',
-    color: TEXT_PRIMARY,
+    color: colors.text,
     paddingVertical: 0,
     paddingHorizontal: spacing[4],
     borderWidth: 0,
@@ -1430,7 +1426,7 @@ const styles = StyleSheet.create({
   },
   contentInput: {
     fontSize: fontSizes[17],
-    color: TEXT_PRIMARY,
+    color: colors.text,
     lineHeight: lineHeights[30],
     paddingVertical: spacing[8],
     paddingHorizontal: spacing[4],
@@ -1454,7 +1450,7 @@ const styles = StyleSheet.create({
   mediaLabel: {
     fontSize: fontSizes[14],
     fontWeight: '600',
-    color: BRAND_GOLD,
+    color: colors.primary,
     marginBottom: spacing[12],
     paddingVertical: spacing[10],
     paddingHorizontal: spacing[16],
@@ -1481,4 +1477,4 @@ const styles = StyleSheet.create({
     width: 320,
     height: 240,
   },
-});
+}));

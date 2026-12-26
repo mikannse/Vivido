@@ -12,7 +12,8 @@ import {
   runVideoPosterTask,
   VIDEO_POSTER_TASK_TIMEOUT_MS,
 } from '../services/videoPoster';
-import { colors, fontSizes, spacing, radius, shadows, alpha } from '../theme';
+import { fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface VideoPosterProps {
   thumbnailUri?: string;
@@ -55,21 +56,27 @@ const releaseSharedRef = (sharedRef: unknown): void => {
   thumbnail?.release?.();
 };
 
-const PosterFallback: React.FC<{ label: string }> = ({ label }) => (
-  <View style={styles.fallback} testID="video-poster-fallback">
-    <Text style={styles.fallbackTitle}>{label}</Text>
-    <Text style={styles.fallbackSubtitle}>点击播放</Text>
-  </View>
-);
+const PosterFallback: React.FC<{ label: string }> = ({ label }) => {
+  const styles = useStyles();
+  return (
+    <View style={styles.fallback} testID="video-poster-fallback">
+      <Text style={styles.fallbackTitle}>{label}</Text>
+      <Text style={styles.fallbackSubtitle}>点击播放</Text>
+    </View>
+  );
+};
 
 // 播放按钮只是 UI 覆盖层，放在捕获节点之外，避免被截进海报。
-const PlayOverlay: React.FC = () => (
-  <View style={styles.overlay} testID="video-poster-overlay">
-    <View style={styles.playButton}>
-      <Text style={styles.playIcon}>▶</Text>
+const PlayOverlay: React.FC = () => {
+  const styles = useStyles();
+  return (
+    <View style={styles.overlay} testID="video-poster-overlay">
+      <View style={styles.playButton}>
+        <Text style={styles.playIcon}>▶</Text>
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 interface GeneratingVideoPosterProps {
   mediaId?: string;
@@ -100,6 +107,7 @@ const GeneratingVideoPoster: React.FC<GeneratingVideoPosterProps> = ({
   onPersisted,
   onSettled,
 }) => {
+  const styles = useStyles();
   const player = useVideoPlayer(videoUri);
   const [generatedThumbnail, setGeneratedThumbnail] = useState<SharedRefType<'image'> | null>(null);
   const generatedThumbnailRef = useRef<unknown>(null);
@@ -437,6 +445,7 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   onPosterPersisted,
   onPosterSettled,
 }) => {
+  const styles = useStyles();
   // 生成成功后先本地显示，再把 URI 交给调用方（Detail/Editor 更新各自状态）。
   // 记录 URI 属于哪个 media/video：同一组件实例被复用换视频时不会显示上一个视频的海报。
   const posterKey = mediaId && videoUri ? `${mediaId}\u0000${videoUri}` : null;
@@ -609,7 +618,7 @@ export const VideoPoster: React.FC<VideoPosterProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
     overflow: 'hidden',
     backgroundColor: colors.posterSurface,
@@ -649,8 +658,8 @@ const styles = StyleSheet.create({
     ...shadows.playPoster,
   },
   playIcon: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontSize: fontSizes[24],
     marginLeft: spacing[4],
   },
-});
+}));

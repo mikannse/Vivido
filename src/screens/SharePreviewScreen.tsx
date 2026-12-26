@@ -6,7 +6,6 @@ import {
   Switch,
   TouchableOpacity,
   Dimensions,
-  StatusBar,
   ActivityIndicator,
   Linking,
 } from 'react-native';
@@ -19,7 +18,8 @@ import { RootStackParamList, DiaryEntry } from '../types';
 import { getDiaryById } from '../services/database';
 import { StyledDialog } from '../components/StyledDialog';
 import { getOrderedMedia } from '../utils/media';
-import { colors, typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 import {
   captureShareImage,
   saveImageToLibrary,
@@ -63,6 +63,8 @@ const CLOSED_DIALOG: DialogState = {
 };
 
 export const SharePreviewScreen: React.FC = () => {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<SharePreviewRouteProp>();
   const { diaryId } = route.params;
@@ -250,7 +252,6 @@ export const SharePreviewScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.flex} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
@@ -366,7 +367,7 @@ export const SharePreviewScreen: React.FC = () => {
             activeOpacity={0.85}
           >
             {busy === 'save' ? (
-              <ActivityIndicator color={colors.white} size="small" />
+              <ActivityIndicator color={colors.onPrimary} size="small" />
             ) : (
               <Text style={styles.saveButtonText}>保存到相册</Text>
             )}
@@ -415,7 +416,7 @@ export const SharePreviewScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -596,7 +597,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   saveButtonText: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontSize: fontSizes[15],
     fontWeight: '600',
   },
@@ -615,8 +616,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   primaryButtonText: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontSize: fontSizes[15],
     fontWeight: '600',
   },
-});
+}));

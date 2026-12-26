@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Platform, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -16,11 +16,14 @@ import { SharePreviewScreen } from './src/screens/SharePreviewScreen';
 import { useIdleDatabaseMaintenance } from './src/hooks/useIdleDatabaseMaintenance';
 import { useStartupDatabase } from './src/hooks/useStartupDatabase';
 import { AppStartupProvider, AppStartupState } from './src/contexts/AppStartupContext';
-import { colors, fontSizes, spacing, radius } from './src/theme';
+import { ThemeProvider } from './src/theme/ThemeProvider';
+import { createThemedStyles, useTheme } from './src/theme/ThemeContext';
+import { fontSizes, spacing, radius } from './src/theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function WebNotSupported() {
+  const styles = useStyles();
   return (
     <View style={styles.errorContainer}>
       <Text style={styles.errorTitle}>Web 版本暂不可用</Text>
@@ -36,6 +39,7 @@ function WebNotSupported() {
  * 重试成功后就地撤下错误层，首页内容在原挂载实例里出现。加载中不使用这一层。
  */
 function StartupErrorView({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.startupErrorOverlay} testID="startup-error">
       <Text style={styles.errorTitle}>无法打开日记</Text>
@@ -49,6 +53,19 @@ function StartupErrorView({ message, onRetry }: { message: string; onRetry: () =
         <Text style={styles.retryText}>重新尝试</Text>
       </TouchableOpacity>
     </View>
+  );
+}
+
+function CrashView() {
+  const styles = useStyles();
+  return (
+    <SafeAreaProvider>
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorTitle}>应用遇到了问题</Text>
+        <Text style={styles.errorText}>请尝试重启应用</Text>
+      </View>
+      <StatusBar style="auto" />
+    </SafeAreaProvider>
   );
 }
 
@@ -69,21 +86,40 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 
   render() {
     if (this.state.hasError) {
-      return (
-        <SafeAreaProvider>
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorTitle}>应用遇到了问题</Text>
-            <Text style={styles.errorText}>请尝试重启应用</Text>
-          </View>
-          <StatusBar style="auto" />
-        </SafeAreaProvider>
-      );
+      return <CrashView />;
     }
     return this.props.children;
   }
 }
 
 export default function App() {
+  return Platform.OS === 'web' ? (
+    <AppShell />
+  ) : (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
+  );
+}
+
+function AppShell() {
+  const styles = useStyles();
+  const { colors, dark } = useTheme();
+  const navigationTheme = useMemo(
+    () => ({
+      ...DefaultTheme,
+      dark,
+      colors: {
+        background: colors.background,
+        card: colors.surface,
+        primary: colors.primary,
+        border: colors.border,
+        text: colors.text,
+        notification: colors.danger,
+      },
+    }),
+    [colors, dark],
+  );
   // 平台在首次渲染即可确定：Web 仍直接显示「Web 版本暂不可用」，不启动 DB、不挂导航壳。
   const isWeb = Platform.OS === 'web';
   const [fontsLoaded, fontError] = useFonts({
@@ -138,10 +174,11 @@ export default function App() {
         <AppStartupProvider value={startupValue}>
           <FontLibraryProvider>
             <View style={styles.root}>
-              <NavigationContainer>
+              <NavigationContainer theme={navigationTheme}>
                 <Stack.Navigator
                   screenOptions={{
                     headerShown: false,
+                    contentStyle: { backgroundColor: colors.background },
                   }}
                 >
                   <Stack.Screen name="Home" component={HomeScreen} />
@@ -160,7 +197,7 @@ export default function App() {
                 <StartupErrorView message={startupError} onRetry={retryInit} />
               ) : null}
             </View>
-            <StatusBar style="auto" />
+            <StatusBar style={dark ? 'light' : 'dark'} />
           </FontLibraryProvider>
         </AppStartupProvider>
       </SafeAreaProvider>
@@ -168,7 +205,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   root: {
     flex: 1,
   },
@@ -205,8 +242,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   retryText: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontSize: fontSizes[15],
     fontWeight: '600',
   },
-});
+}));

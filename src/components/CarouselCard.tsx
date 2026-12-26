@@ -1,20 +1,12 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { View, TouchableOpacity, Dimensions } from 'react-native';
 import { Text } from './FontText';
 import { Image } from 'expo-image';
 import { MediaItem, Tag } from '../types';
 import { getOrderedMedia } from '../utils/media';
 import { VideoPoster } from './VideoPoster';
-import {
-  colors,
-  typography,
-  fontSizes,
-  lineHeights,
-  spacing,
-  radius,
-  shadows,
-  alpha,
-} from '../theme';
+import { typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 import { useAppStartup } from '../contexts/AppStartupContext';
 
 /**
@@ -51,6 +43,7 @@ const formatFullDate = (timestamp: number): string => {
  * 一屏一张、翻阅回忆的心态。颜色/字体走 theme token。
  */
 export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPress }) => {
+  const styles = useStyles();
   // E04.1: 字体仍在加载或已加载失败时，卡片文本显式退回系统字体；字体就绪后同一实例切回自定义字体。
   const { fontsLoaded, fontsFailed } = useAppStartup();
   const customFontsReady = fontsLoaded && !fontsFailed;
@@ -141,7 +134,7 @@ export const CarouselCard: React.FC<CarouselCardProps> = ({ diary, width, onPres
 const { height } = Dimensions.get('window');
 const MEDIA_MAX_HEIGHT = height * CAROUSEL_MEDIA_MAX_HEIGHT_RATIO;
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   wrapper: {
     paddingHorizontal: spacing[16],
     paddingVertical: spacing[8],
@@ -196,14 +189,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 14,
     right: 14,
-    backgroundColor: alpha(colors.text, 0.55),
+    backgroundColor: alpha(colors.black, 0.55),
     paddingHorizontal: spacing[10],
     paddingVertical: spacing[4],
     borderRadius: radius[12],
   },
   countText: {
     fontSize: fontSizes[12],
-    color: colors.surface,
+    color: colors.white,
     fontWeight: '600',
   },
   body: {
@@ -250,4 +243,4 @@ const styles = StyleSheet.create({
     fontSize: fontSizes[12],
     color: colors.textSecondary,
   },
-});
+}));

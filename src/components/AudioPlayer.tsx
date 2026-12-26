@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
 import { Text } from './FontText';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { colors, typography, fontSizes, spacing, radius, alpha } from '../theme';
+import { typography, fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 interface AudioPlayerProps {
   uri: string;
@@ -27,6 +28,7 @@ const formatTime = (seconds: number): string => {
  * 组件卸载时自动释放（E9）。同一时刻由 React key/挂载数量保证只播一条。
  */
 export const AudioPlayer: React.FC<AudioPlayerProps> = ({ uri, onDelete, compact, label }) => {
+  const styles = useStyles();
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
 
@@ -86,7 +88,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ uri, onDelete, compact
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -110,7 +112,7 @@ const styles = StyleSheet.create({
   },
   playIcon: {
     fontSize: fontSizes[15],
-    color: colors.surface,
+    color: colors.onPrimary,
     marginLeft: spacing[1],
   },
   body: {
@@ -158,4 +160,4 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: '600',
   },
-});
+}));

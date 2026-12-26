@@ -1,15 +1,17 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { colors, fontFamilies, fontSizes, spacing, radius, shadows, alpha } from '../theme';
-
-const BRAND_GOLD = colors.primary;
+import { View, Text } from 'react-native';
+import { fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles } from '../theme/ThemeContext';
 
 // Vivido watermark - subtle branding for detail views
-export const VividoWatermark = () => (
-  <View style={styles.watermark}>
-    <Text style={styles.watermarkText}>Vivido</Text>
-  </View>
-);
+export const VividoWatermark = () => {
+  const styles = useStyles();
+  return (
+    <View style={styles.watermark}>
+      <Text style={styles.watermarkText}>Vivido</Text>
+    </View>
+  );
+};
 
 // Brand glow effect wrapper
 export const BrandGlow = ({
@@ -18,16 +20,22 @@ export const BrandGlow = ({
 }: {
   children: React.ReactNode;
   intensity?: number;
-}) => <View style={[styles.glowContainer, { shadowOpacity: intensity }]}>{children}</View>;
+}) => {
+  const styles = useStyles();
+  return <View style={[styles.glowContainer, { shadowOpacity: intensity }]}>{children}</View>;
+};
 
 // Gold accent badge
-export const GoldBadge = ({ text }: { text: string }) => (
-  <View style={styles.badge}>
-    <Text style={styles.badgeText}>{text}</Text>
-  </View>
-);
+export const GoldBadge = ({ text }: { text: string }) => {
+  const styles = useStyles();
+  return (
+    <View style={styles.badge}>
+      <Text style={styles.badgeText}>{text}</Text>
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   watermark: {
     alignItems: 'center',
     marginTop: spacing[16],
@@ -50,7 +58,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: fontSizes[12],
-    color: BRAND_GOLD,
+    color: colors.primary,
     fontWeight: '600',
   },
-});
+}));

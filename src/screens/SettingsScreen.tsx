@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import {
   View,
-  StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   Image,
   Linking,
   Alert,
+  Platform,
+  Text as NativeText,
 } from 'react-native';
 import { Text } from '../components/FontText';
 import { useNavigation } from '@react-navigation/native';
@@ -26,16 +27,24 @@ import {
 import { getAllDiaries } from '../services/database';
 import { APP_VERSION } from '../constants';
 import { StyledDialog } from '../components/StyledDialog';
-import { colors, fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { fontFamilies, fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 
+import { themeOptions, themes } from '../theme/palettes';
+import { useThemeSelection } from '../theme/ThemeProvider';
 import { useFontLibrary } from '../contexts/FontLibrary';
+import { useAppStartup } from '../contexts/AppStartupContext';
 
 const LARGE_BACKUP_THRESHOLD_BYTES = 50 * 1024 * 1024;
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Settings'>;
 
 export const SettingsScreen: React.FC = () => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { selected, select } = useThemeSelection();
   const fonts = useFontLibrary();
+  const { fontsLoaded, fontsFailed } = useAppStartup();
   const fontError = (error: unknown) =>
     Alert.alert(
       '无法应用字体',
@@ -167,6 +176,53 @@ export const SettingsScreen: React.FC = () => {
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>界面主题</Text>
+          <View accessibilityRole="radiogroup" style={styles.themeRow}>
+            {themeOptions.map(({ id, label }) => {
+              const palette = themes[id].colors;
+              const checked = selected === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={label}
+                  accessibilityState={{ checked }}
+                  activeOpacity={0.8}
+                  onPress={() => select(id)}
+                  style={[
+                    styles.themeOption,
+                    {
+                      backgroundColor: palette.paper,
+                      borderColor: checked ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.previewPage,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                    ]}
+                  >
+                    <View style={[styles.previewDate, { backgroundColor: palette.primary }]} />
+                    <View style={[styles.previewTitle, { backgroundColor: palette.text }]} />
+                    <View
+                      style={[styles.previewBody, { backgroundColor: palette.textSecondary }]}
+                    />
+                  </View>
+                  <View style={styles.themeLabel}>
+                    <Text style={[styles.themeName, { color: palette.text }]}>{label}</Text>
+                    <View style={[styles.radio, { borderColor: palette.primary }]}>
+                      {checked && (
+                        <View style={[styles.radioDot, { backgroundColor: palette.primary }]} />
+                      )}
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>正文字体</Text>
           {fonts.choices.map((font) => (
             <TouchableOpacity
@@ -177,7 +233,31 @@ export const SettingsScreen: React.FC = () => {
               disabled={fonts.busy}
               onPress={() => fonts.select(font.id).catch(fontError)}
             >
-              <Text style={[styles.itemText, styles.itemLeft]}>{font.name}</Text>
+              <Text style={[styles.itemText, styles.itemLeft]} numberOfLines={1}>
+                {font.name}
+              </Text>
+              {font.previewAvailable !== false &&
+              (font.id === 'systemSans' ||
+                font.previewAvailable ||
+                (fontsLoaded && !fontsFailed)) ? (
+                <NativeText
+                  style={[
+                    styles.fontPreview,
+                    {
+                      fontFamily:
+                        font.id === 'systemSans'
+                          ? Platform.select({ ios: 'PingFangSC-Regular', default: 'sans-serif' })
+                          : font.id,
+                    },
+                  ]}
+                  numberOfLines={1}
+                  accessibilityLabel={`${font.name} 字体预览，记录生活`}
+                >
+                  记录生活
+                </NativeText>
+              ) : (
+                <Text style={styles.fontPreview}>预览不可用</Text>
+              )}
               {fonts.selected === font.id && <Text style={styles.itemValue}>已选</Text>}
             </TouchableOpacity>
           ))}
@@ -357,7 +437,7 @@ export const SettingsScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -390,6 +470,41 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing[20],
   },
+  themeRow: { flexDirection: 'row', gap: spacing[8], flexWrap: 'wrap' },
+  themeOption: {
+    flex: 1,
+    minWidth: 84,
+    padding: spacing[8],
+    gap: spacing[8],
+    borderWidth: 2,
+    borderRadius: radius[12],
+  },
+  previewPage: {
+    minHeight: 56,
+    padding: spacing[8],
+    borderWidth: 1,
+    borderRadius: radius[6],
+    justifyContent: 'center',
+  },
+  previewDate: { width: '26%', height: 4, borderRadius: radius[2], marginBottom: spacing[6] },
+  previewTitle: { width: '76%', height: 3, borderRadius: radius[2], marginBottom: spacing[4] },
+  previewBody: { width: '53%', height: 2, borderRadius: radius[2] },
+  themeLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[4],
+  },
+  themeName: { fontSize: fontSizes[14], flexShrink: 1, fontWeight: '600' },
+  radio: {
+    width: 14,
+    height: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: { width: 8, height: 8, borderRadius: radius.pill },
   section: {
     marginBottom: spacing[32],
   },
@@ -420,6 +535,11 @@ const styles = StyleSheet.create({
   },
   itemLeft: {
     flex: 1,
+  },
+  fontPreview: {
+    color: colors.textSecondary,
+    fontSize: fontSizes[14],
+    marginHorizontal: spacing[12],
   },
   itemText: {
     fontSize: fontSizes[16],
@@ -456,9 +576,10 @@ const styles = StyleSheet.create({
   githubIcon: {
     width: 28,
     height: 28,
+    tintColor: colors.text,
     borderRadius: radius[14],
   },
   githubTextContainer: {
     flex: 1,
   },
-});
+}));

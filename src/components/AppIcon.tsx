@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
-import { colors, fontSizes, radius, spacing } from '../theme';
+import { fontSizes, radius, spacing } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
 
 /**
  * E06.2 — 共享的自绘图标原语。
@@ -159,9 +160,11 @@ const unitOf = (size: number): number => size / APP_ICON_SIZE;
 export const AppIcon: React.FC<AppIconProps> = ({
   name,
   size = APP_ICON_SIZE,
-  color = colors.textSecondary,
+  color: overrideColor,
   testID,
 }) => {
+  const { colors } = useTheme();
+  const color = overrideColor ?? colors.textSecondary;
   const unit = unitOf(size);
   return (
     <View

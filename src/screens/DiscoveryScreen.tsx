@@ -1,13 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View,
-  StyleSheet,
-  FlatList,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  Modal,
-} from 'react-native';
+import { View, FlatList, ScrollView, TouchableOpacity, RefreshControl, Modal } from 'react-native';
 import { Text, TextInput } from '../components/FontText';
 import type { ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +12,8 @@ import { TagChip } from '../components/TagChip';
 import { WordCloud } from '../components/WordCloud';
 import { EmptyDiscovery } from '../components/EmptyDiscovery';
 import { DiscoveryRow } from '../components/DiscoveryRow';
-import { colors, fontSizes, spacing, radius, alpha } from '../theme';
+import { fontSizes, spacing, radius, alpha } from '../theme';
+import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Discovery'>;
 
@@ -53,9 +46,14 @@ const LIST_WINDOW_SIZE = 5;
 
 const keyExtractor = (item: DiaryEntry) => item.id;
 
-const RowSeparator = () => <View style={styles.rowSeparator} />;
+const RowSeparator = () => {
+  const styles = useStyles();
+  return <View style={styles.rowSeparator} />;
+};
 
 export const DiscoveryScreen: React.FC = () => {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const [showSearch, setShowSearch] = useState(false);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
@@ -115,7 +113,7 @@ export const DiscoveryScreen: React.FC = () => {
         <DiscoveryRow diary={item} onPress={handleRowPress} />
       </View>
     ),
-    [handleRowPress],
+    [handleRowPress, styles],
   );
 
   const handleMonthFilterPress = () => {
@@ -369,7 +367,7 @@ export const DiscoveryScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(({ colors }) => ({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -538,7 +536,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   monthPickerTextActive: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontWeight: '500',
   },
   modalOverlay: {
@@ -602,7 +600,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   monthButtonTextActive: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontWeight: '500',
   },
   confirmButton: {
@@ -613,8 +611,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[12],
   },
   confirmButtonText: {
-    color: colors.white,
+    color: colors.onPrimary,
     fontSize: fontSizes[16],
     fontWeight: '600',
   },
-});
+}));
