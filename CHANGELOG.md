@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Refresh the diary share preview and exported image with updated typography, a compact footer and photos that fit without cropping.
+- Omit diary tags from the preview and exported image. Show media omissions below the preview.
+- Keep the title switch and actions within reach while scrolling, and wait for photos to load before saving or sharing.
 - Show draft save status and flush pending edits when leaving the editor or switching apps.
 - Show the home screen while startup work finishes and preserve the previous diary while loading the next one.
 - Cache discovery results, streamline diary lists and reuse video posters.

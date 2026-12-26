@@ -5,7 +5,7 @@ import {
   ScrollView,
   Switch,
   TouchableOpacity,
-  Dimensions,
+  useWindowDimensions,
   ActivityIndicator,
   Linking,
 } from 'react-native';
@@ -32,14 +32,10 @@ import {
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'SharePreview'>;
 type SharePreviewRouteProp = RouteProp<RootStackParamList, 'SharePreview'>;
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-// 长图卡片宽度：留出两侧边距，预览与成图共用同一宽度
-const CARD_WIDTH = SCREEN_WIDTH - 48;
 // 截断规则（Story 5.2）：控制长图最大高度，缓解截图内存压力
 const MAX_CONTENT_LINES = 40;
 const MAX_IMAGES = 6;
-const IMAGE_HEIGHT = CARD_WIDTH * 0.75;
+const MAX_CARD_WIDTH = 480;
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -64,6 +60,9 @@ const CLOSED_DIALOG: DialogState = {
 
 export const SharePreviewScreen: React.FC = () => {
   const styles = useStyles();
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.min(width - spacing[16] * 2, MAX_CARD_WIDTH);
+  const [imageRatios, setImageRatios] = useState<Record<string, number | null>>({});
   const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<SharePreviewRouteProp>();
@@ -242,14 +241,29 @@ export const SharePreviewScreen: React.FC = () => {
   }
 
   const title = diary.title?.trim();
-  const orderedImages = getOrderedMedia(diary.media)
-    .filter((m) => m.type === 'image')
-    .slice(0, MAX_IMAGES);
-  const totalImages = getOrderedMedia(diary.media).filter((m) => m.type === 'image').length;
-  const imagesTruncated = totalImages > MAX_IMAGES;
-  const nonImageMedia = getOrderedMedia(diary.media).filter((m) => m.type !== 'image');
-  const hasNonImageMedia = nonImageMedia.length > 0;
-
+  const media = getOrderedMedia(diary.media);
+  const images = media.filter((item) => item.type === 'image');
+  const selectedImages = images.slice(0, MAX_IMAGES);
+  const orderedImages = selectedImages.filter((item) => imageRatios[item.uri] !== null);
+  const nonImageMedia = media.filter((item) => item.type !== 'image');
+  const imagesPending = orderedImages.some((item) => !imageRatios[item.uri]);
+  const actionsDisabled = busy !== null || imagesPending;
+  const warnings: string[] = [];
+  if (diary.content && diary.content.split('\n').length > MAX_CONTENT_LINES) {
+    warnings.push(`正文仅展示前 ${MAX_CONTENT_LINES} 行`);
+  }
+  if (orderedImages.length < selectedImages.length) {
+    warnings.push('有图片加载失败，已从长图中省略');
+  }
+  if (images.length > MAX_IMAGES) {
+    warnings.push('另有 ' + (images.length - MAX_IMAGES) + ' 张图片未展示');
+  }
+  if (nonImageMedia.length) {
+    const types = [
+      ...new Set(nonImageMedia.map((item) => (item.type === 'video' ? '视频' : '语音'))),
+    ];
+    warnings.push(types.join('、') + '无法加入长图');
+  }
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.flex} edges={['top']}>
@@ -262,29 +276,19 @@ export const SharePreviewScreen: React.FC = () => {
           <View style={styles.headerButton} />
         </View>
 
-        {title ? (
-          <View style={styles.titleOption}>
-            <Text style={styles.optionLabel}>包含日记标题</Text>
-            <Switch
-              accessibilityLabel="包含日记标题"
-              value={includeTitle}
-              onValueChange={setIncludeTitle}
-              disabled={busy !== null}
-              thumbColor={colors.sheet}
-              trackColor={{ false: colors.inkMuted, true: colors.accent }}
-              ios_backgroundColor={colors.inkMuted}
-            />
-          </View>
-        ) : null}
-
         {/* 长图预览：卡片本身即截图目标 */}
         <ScrollView
           style={styles.flex}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View testID="share-image-card" ref={cardRef} collapsable={false} style={styles.card}>
-            {/* 标题 */}
+          <View
+            testID="share-image-card"
+            ref={cardRef}
+            collapsable={false}
+            style={[styles.card, { width: cardWidth }]}
+          >
+            <View style={styles.inkMark} />
             {includeTitle && title ? <Text style={styles.cardTitle}>{title}</Text> : null}
 
             {/* 正文（超长截断） */}
@@ -294,100 +298,87 @@ export const SharePreviewScreen: React.FC = () => {
               </Text>
             ) : null}
 
-            {/* 正文截断提示（在卡片内，随截图进入成图） */}
-            {diary.content && diary.content.split('\n').length > MAX_CONTENT_LINES && (
-              <Text style={styles.truncateHint}>……（正文较长，长图中已省略）</Text>
-            )}
-
-            {/* 图片（仅图片类型，最多 MAX_IMAGES 张） */}
             {orderedImages.length > 0 && (
               <View style={styles.cardImages}>
                 {orderedImages.map((item) => (
                   <Image
                     key={item.id}
                     source={{ uri: item.uri }}
-                    style={styles.cardImage}
-                    contentFit="cover"
+                    style={[styles.cardImage, { aspectRatio: imageRatios[item.uri] ?? 4 / 3 }]}
+                    contentFit="contain"
+                    onLoad={({ source }) => {
+                      const ratio = source.width / source.height;
+                      // 限制竖图高度，超长图在限高区域内完整显示。
+                      const aspectRatio =
+                        Number.isFinite(ratio) && ratio > 0 ? Math.max(0.75, ratio) : 4 / 3;
+                      setImageRatios((prev) => ({ ...prev, [item.uri]: aspectRatio }));
+                    }}
+                    onError={() => setImageRatios((prev) => ({ ...prev, [item.uri]: null }))}
                   />
                 ))}
               </View>
             )}
 
-            {/* 图片截断/媒体缺失提示 */}
-            {(imagesTruncated || hasNonImageMedia) && (
-              <View style={styles.cardTruncationWarnings}>
-                {imagesTruncated && (
-                  <Text style={styles.truncateHint}>+{totalImages - MAX_IMAGES} 张图片未展示</Text>
-                )}
-                {hasNonImageMedia && (
-                  <Text style={styles.truncateHint}>
-                    含 {nonImageMedia.length} 个
-                    {nonImageMedia.some((m) => m.type === 'video') ? '视频' : ''}
-                    {nonImageMedia.some((m) => m.type === 'video') &&
-                    nonImageMedia.some((m) => m.type === 'audio')
-                      ? '、'
-                      : ''}
-                    {nonImageMedia.some((m) => m.type === 'audio') ? '语音' : ''}，未包含在长图中
-                  </Text>
-                )}
-              </View>
-            )}
-
-            {/* 标签 */}
-            {diary.tags.length > 0 && (
-              <View style={styles.cardTags}>
-                {diary.tags.map((tag) => (
-                  <View key={tag.id} style={styles.tagPill}>
-                    <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
-                    <Text style={styles.tagText}>{tag.name}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {/* 日期（AC 要求：卡片底部始终包含日期与品牌水印） */}
-            <Text style={styles.cardDate}>{formatShareDate(diary.createdAt)}</Text>
-
-            {/* 品牌水印 */}
             <View style={styles.cardFooter}>
-              <View style={styles.footerDivider} />
+              <Text style={styles.cardDate}>{formatShareDate(diary.createdAt)}</Text>
               <Text style={styles.watermark}>Vivido</Text>
             </View>
           </View>
 
-          <Text style={styles.hint}>实际长图与预览一致 · 仅图片会进入长图</Text>
+          {warnings.length > 0 && <Text style={styles.hint}>{warnings.join(' · ')}</Text>}
         </ScrollView>
 
         {/* 底部操作栏 */}
-        <SafeAreaView edges={['bottom']} style={styles.actionBar}>
-          <TouchableOpacity
-            style={[styles.actionButton, styles.saveButton, busy !== null && styles.actionDisabled]}
-            onPress={handleSaveToAlbum}
-            disabled={busy !== null}
-            activeOpacity={0.85}
-          >
-            {busy === 'save' ? (
-              <ActivityIndicator color={colors.onPrimary} size="small" />
-            ) : (
-              <Text style={styles.saveButtonText}>保存到相册</Text>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              styles.shareButton,
-              busy !== null && styles.actionDisabled,
-            ]}
-            onPress={handleShare}
-            disabled={busy !== null}
-            activeOpacity={0.85}
-          >
-            {busy === 'share' ? (
-              <ActivityIndicator color={colors.primary} size="small" />
-            ) : (
-              <Text style={styles.shareButtonText}>分享</Text>
-            )}
-          </TouchableOpacity>
+        <SafeAreaView edges={['bottom']} style={styles.controls}>
+          {title ? (
+            <View style={styles.titleOption}>
+              <Text style={styles.optionLabel}>包含日记标题</Text>
+              <Switch
+                accessibilityLabel="包含日记标题"
+                value={includeTitle}
+                onValueChange={setIncludeTitle}
+                disabled={busy !== null}
+                thumbColor={colors.sheet}
+                trackColor={{ false: colors.inkMuted, true: colors.accent }}
+                ios_backgroundColor={colors.inkMuted}
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.actionBar}>
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                styles.saveButton,
+                actionsDisabled && styles.actionDisabled,
+              ]}
+              onPress={handleSaveToAlbum}
+              disabled={actionsDisabled}
+              activeOpacity={0.85}
+            >
+              {busy === 'save' ? (
+                <ActivityIndicator color={colors.onPrimary} size="small" />
+              ) : (
+                <Text style={styles.saveButtonText}>保存到相册</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                styles.shareButton,
+                actionsDisabled && styles.actionDisabled,
+              ]}
+              onPress={handleShare}
+              disabled={actionsDisabled}
+              activeOpacity={0.85}
+            >
+              {busy === 'share' ? (
+                <ActivityIndicator color={colors.primary} size="small" />
+              ) : (
+                <Text style={styles.shareButtonText}>{imagesPending ? '图片加载中…' : '分享'}</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </SafeAreaView>
       </SafeAreaView>
 
@@ -416,10 +407,10 @@ export const SharePreviewScreen: React.FC = () => {
   );
 };
 
-const useStyles = createThemedStyles(({ colors }) => ({
+const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceMuted,
   },
   flex: {
     flex: 1,
@@ -439,10 +430,12 @@ const useStyles = createThemedStyles(({ colors }) => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing[16],
-    paddingVertical: spacing[12],
+    backgroundColor: colors.surface,
   },
   headerButton: {
     minWidth: 60,
+    justifyContent: 'center',
+    minHeight: 44,
     paddingVertical: spacing[4],
   },
   backText: {
@@ -459,7 +452,7 @@ const useStyles = createThemedStyles(({ colors }) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing[24],
+    paddingHorizontal: spacing[4],
     paddingVertical: spacing[8],
   },
   optionLabel: {
@@ -473,119 +466,88 @@ const useStyles = createThemedStyles(({ colors }) => ({
     paddingBottom: spacing[24],
   },
   card: {
-    width: CARD_WIDTH,
-    backgroundColor: colors.paper,
+    ...shadows.card,
+    backgroundColor: colors.sheet,
     borderRadius: radius[4],
-    paddingHorizontal: spacing[28],
-    paddingTop: spacing[36],
-    paddingBottom: spacing[24],
+    paddingHorizontal: spacing[24],
+    paddingTop: spacing[32],
+    paddingBottom: spacing[20],
   },
-  cardDate: {
-    fontSize: fontSizes[13],
-    color: colors.textTertiary,
-    letterSpacing: 0.5,
-    textAlign: 'center',
-    marginTop: spacing[24],
-    marginBottom: spacing[10],
-    ...typography.body,
-  },
-  cardTruncationWarnings: {
-    marginTop: spacing[14],
-    gap: spacing[6],
-  },
-  truncateHint: {
-    fontSize: fontSizes[12],
-    color: colors.textTertiary,
-    lineHeight: lineHeights[20],
-    fontStyle: 'italic',
-    ...typography.body,
+  inkMark: {
+    width: spacing[24],
+    height: spacing[3],
+    backgroundColor: colors.accent,
+    marginBottom: spacing[20],
   },
   cardTitle: {
-    fontSize: fontSizes[24],
-    fontWeight: '600',
-    color: colors.text,
+    ...typography.title,
+    fontSize: fontSizes[26],
     lineHeight: lineHeights[34],
-    letterSpacing: 1,
-    marginBottom: spacing[18],
-    ...typography.body,
+    color: colors.text,
+    letterSpacing: 0.8,
+    marginBottom: spacing[14],
   },
   cardContent: {
-    fontSize: fontSizes[16],
+    ...typography.body,
+    fontSize: fontSizes[17],
     color: colors.text,
     lineHeight: lineHeights[30],
     letterSpacing: 0.3,
-    marginBottom: spacing[8],
-    ...typography.body,
   },
   cardImages: {
-    marginTop: spacing[12],
-    gap: spacing[10],
+    marginTop: spacing[16],
+    gap: spacing[12],
   },
   cardImage: {
     width: '100%',
-    height: IMAGE_HEIGHT,
-    borderRadius: radius[8],
-    backgroundColor: alpha(colors.textTertiary, 0.12),
-  },
-  cardTags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing[8],
-    marginTop: spacing[16],
-  },
-  tagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[5],
-    paddingHorizontal: spacing[10],
-    paddingVertical: spacing[5],
-    borderRadius: radius.pill,
-    backgroundColor: alpha(colors.primary, 0.08),
-  },
-  tagDot: {
-    width: 7,
-    height: 7,
     borderRadius: radius[4],
-  },
-  tagText: {
-    fontSize: fontSizes[12],
-    color: colors.textSecondary,
-    ...typography.body,
+    backgroundColor: colors.paper,
   },
   cardFooter: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing[8],
     marginTop: spacing[28],
+    paddingTop: spacing[14],
+    borderTopWidth: 1,
+    borderTopColor: colors.borderWarm,
   },
-  footerDivider: {
-    width: 40,
-    height: 1,
-    backgroundColor: alpha(colors.primary, 0.3),
-    marginBottom: spacing[12],
+  cardDate: {
+    ...typography.body,
+    fontSize: fontSizes[13],
+    color: colors.inkMuted,
   },
   watermark: {
-    fontSize: fontSizes[15],
-    color: alpha(colors.primary, 0.45),
-    letterSpacing: 3,
     ...typography.appName,
+    fontSize: fontSizes[16],
+    color: colors.accent,
+    letterSpacing: 1,
   },
   hint: {
-    fontSize: fontSizes[12],
-    color: colors.textTertiary,
+    ...typography.body,
+    fontSize: fontSizes[13],
+    color: colors.inkMuted,
     marginTop: spacing[14],
+    paddingHorizontal: spacing[20],
     textAlign: 'center',
+  },
+  controls: {
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[10],
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
   actionBar: {
     flexDirection: 'row',
     gap: spacing[12],
-    paddingHorizontal: spacing[16],
-    paddingTop: spacing[10],
-    backgroundColor: colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    paddingTop: spacing[4],
   },
   actionButton: {
     flex: 1,
-    height: 46,
+    minHeight: spacing[50],
     borderRadius: radius.pill,
     justifyContent: 'center',
     alignItems: 'center',
@@ -594,7 +556,7 @@ const useStyles = createThemedStyles(({ colors }) => ({
     opacity: 0.6,
   },
   saveButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent,
   },
   saveButtonText: {
     color: colors.onPrimary,
@@ -602,10 +564,10 @@ const useStyles = createThemedStyles(({ colors }) => ({
     fontWeight: '600',
   },
   shareButton: {
-    backgroundColor: alpha(colors.primary, 0.1),
+    backgroundColor: alpha(colors.accent, 0.1),
   },
   shareButtonText: {
-    color: colors.primary,
+    color: colors.accent,
     fontSize: fontSizes[15],
     fontWeight: '600',
   },
@@ -613,7 +575,7 @@ const useStyles = createThemedStyles(({ colors }) => ({
     paddingHorizontal: spacing[20],
     paddingVertical: spacing[12],
     borderRadius: radius.pill,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent,
   },
   primaryButtonText: {
     color: colors.onPrimary,
