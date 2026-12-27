@@ -83,7 +83,10 @@ function DiaryPreview({ diaryId }: { diaryId: string }) {
   }, []);
   const onRatio = useCallback((id: string, ratio: number | null) => {
     setImageRatios((prev) =>
-      prev[id] === ratio || prev[id] === null ? prev : { ...prev, [id]: ratio },
+      // 重新解码的采样尺寸可能相差一个像素，只取首次比例，仍允许报告失败。
+      prev[id] === null || (prev[id] !== undefined && ratio !== null)
+        ? prev
+        : { ...prev, [id]: ratio },
     );
   }, []);
   const running = useRef(false);
@@ -134,17 +137,57 @@ function DiaryPreview({ diaryId }: { diaryId: string }) {
       ),
     [cardWidth, scale, includeTitle, title, body, measured, media, imageRatios],
   );
+  // 滚动翻页时只更新控制栏，复用纸张及原生截图引用。
+  const previewCards = React.useMemo(
+    () =>
+      diary &&
+      pages.map((page, i) => (
+        <View key={i} style={[styles.card, i > 0 && { marginTop: PAGE_GAP }]}>
+          <SharePaper
+            page={page}
+            date={diary.createdAt}
+            width={cardWidth}
+            total={pages.length}
+            index={i}
+            cardRef={(view) => {
+              cards.current[i] = view;
+            }}
+            onRatio={onRatio}
+            onDisplay={onDisplay}
+          />
+        </View>
+      )),
+    [pages, diary, styles, cardWidth, onRatio, onDisplay],
+  );
+  const viewport = useRef({ offset: 0, height: 0 });
+  const offsets = React.useMemo(() => {
+    const starts = [0];
+    for (const page of pages) starts.push(starts[starts.length - 1] + page.height + PAGE_GAP);
+    return starts;
+  }, [pages]);
+  const visiblePage = useCallback(
+    (offset: number, height: number) => {
+      const total = offsets[pages.length] + spacing[24];
+      if (height && offset + height >= total - 1) return pages.length - 1;
+      const center = offset + height / 2 - spacing[16];
+      let index = 0;
+      while (index < pages.length - 1 && center >= offsets[index + 1]) index++;
+      return index;
+    },
+    [offsets, pages.length],
+  );
   const pageIndex = Math.min(current, pages.length - 1);
   const multiple = pages.length > 1;
   const activeLayout = useRef(pages);
   React.useLayoutEffect(() => {
     activeLayout.current = pages;
-    setCurrent(0);
-    scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [pages]);
+    // 测量和照片加载会重新分页，保留原生滚动位置。
+    setCurrent(visiblePage(viewport.current.offset, viewport.current.height));
+  }, [pages, visiblePage]);
 
   const jumpTo = (index: number) => {
-    const y = pages.slice(0, index).reduce((n, p) => n + p.height + PAGE_GAP, 0);
+    const y = offsets[index];
+    viewport.current.offset = y;
     scroll.current?.scrollTo({ y, animated: false });
     setCurrent(index);
   };
@@ -276,36 +319,15 @@ function DiaryPreview({ diaryId }: { diaryId: string }) {
           scrollEnabled={!busy}
           scrollEventThrottle={32}
           onScroll={({ nativeEvent: e }) => {
+            const offset = e.contentOffset.y;
+            const height = e.layoutMeasurement.height;
+            viewport.current = { offset, height };
             if (!multiple || busy) return;
-            let y = e.contentOffset.y;
-            let index = 0;
-            if (y + e.layoutMeasurement.height >= e.contentSize.height - 1)
-              index = pages.length - 1;
-            else {
-              y += e.layoutMeasurement.height / 2 - spacing[16];
-              while (index < pages.length - 1 && y >= pages[index].height + PAGE_GAP) {
-                y -= pages[index++].height + PAGE_GAP;
-              }
-            }
-            setCurrent(index);
+            const index = visiblePage(offset, height);
+            if (index !== pageIndex) setCurrent(index);
           }}
         >
-          {pages.map((page, i) => (
-            <View key={i} style={[styles.card, i > 0 && { marginTop: PAGE_GAP }]}>
-              <SharePaper
-                page={page}
-                date={diary.createdAt}
-                width={cardWidth}
-                total={pages.length}
-                index={i}
-                cardRef={(view) => {
-                  cards.current[i] = view;
-                }}
-                onRatio={onRatio}
-                onDisplay={onDisplay}
-              />
-            </View>
-          ))}
+          {previewCards}
 
           {warnings.length > 0 && <Text style={styles.hint}>{warnings.join(' · ')}</Text>}
         </ScrollView>

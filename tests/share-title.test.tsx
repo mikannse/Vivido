@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Switch, StyleSheet, TouchableOpacity } from 'react-native';
+import { ScrollView, Switch, StyleSheet, TouchableOpacity } from 'react-native';
 import { Image } from 'expo-image';
 import type { MediaItem } from '../src/types';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
@@ -130,6 +130,28 @@ const press = async (label: string) => {
     await button!.props.onPress();
   });
 };
+
+it('keeps the scrolled page when a late photo changes the layout', async () => {
+  await openPreview('', [{ id: 'late', type: 'image', uri: 'late' }], Array(600).fill('行'));
+  const papers = () => tree.root.findAll((n) => n.type === SharePaper);
+  const offset = papers()[0].props.page.height + 70;
+  const scroll = tree.root.find((n) => n.type === ScrollView);
+  act(() =>
+    scroll.props.onScroll({
+      nativeEvent: {
+        contentOffset: { y: offset },
+        layoutMeasurement: { height: 400 },
+      },
+    }),
+  );
+  const photo = card().find((n) => n.type === Image);
+  act(() => {
+    photo.props.onLoad({ source: { width: 800, height: 400 } });
+    photo.props.onDisplay();
+  });
+  await press('分享当前页');
+  expect(shareImage).toHaveBeenCalledWith('file://share-image-card-2');
+});
 
 it('shares only the chosen page and saves all measured pages in order with cleanup', async () => {
   await openPreview(
