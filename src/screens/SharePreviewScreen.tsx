@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View,
   StyleSheet,
+  PixelRatio,
   ScrollView,
   Switch,
   TouchableOpacity,
@@ -10,15 +11,16 @@ import {
   Linking,
 } from 'react-native';
 import { Text } from '../components/FontText';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, usePreventRemove, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
+import { MeasureJournal, SharePaper } from '../components/SharePaper';
+import { layoutJournal, captureLimit } from '../utils/shareLayout';
 import { RootStackParamList, DiaryEntry } from '../types';
 import { getDiaryById } from '../services/database';
 import { StyledDialog } from '../components/StyledDialog';
 import { getOrderedMedia } from '../utils/media';
-import { typography, fontSizes, lineHeights, spacing, radius, alpha } from '../theme';
+import { typography, fontSizes, spacing, radius, alpha } from '../theme';
 import { createThemedStyles, useTheme } from '../theme/ThemeContext';
 import {
   captureShareImage,
@@ -32,17 +34,8 @@ import {
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'SharePreview'>;
 type SharePreviewRouteProp = RouteProp<RootStackParamList, 'SharePreview'>;
 
-// 截断规则（Story 5.2）：控制长图最大高度，缓解截图内存压力
-const MAX_CONTENT_LINES = 40;
-const MAX_IMAGES = 6;
 const MAX_CARD_WIDTH = 480;
-
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-
-const formatShareDate = (timestamp: number): string => {
-  const date = new Date(timestamp);
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${WEEKDAYS[date.getDay()]}`;
-};
+const PAGE_GAP = spacing[16];
 
 type DialogState = {
   visible: boolean;
@@ -59,26 +52,41 @@ const CLOSED_DIALOG: DialogState = {
 };
 
 export const SharePreviewScreen: React.FC = () => {
+  const { diaryId } = useRoute<SharePreviewRouteProp>().params;
+  return <DiaryPreview key={diaryId} diaryId={diaryId} />;
+};
+
+function DiaryPreview({ diaryId }: { diaryId: string }) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
-  const cardWidth = Math.min(width - spacing[16] * 2, MAX_CARD_WIDTH);
+  const cardWidth = Math.max(160, Math.min(width - spacing[16] * 2, MAX_CARD_WIDTH));
   const [imageRatios, setImageRatios] = useState<Record<string, number | null>>({});
   const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp>();
-  const route = useRoute<SharePreviewRouteProp>();
-  const { diaryId } = route.params;
 
   const [diary, setDiary] = useState<DiaryEntry | null>(null);
   const [includeTitle, setIncludeTitle] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'save' | 'share' | null>(null);
+  usePreventRemove(busy === 'save', () => {});
   const [dialog, setDialog] = useState<DialogState>(CLOSED_DIALOG);
 
-  // 截图目标：预览卡片本身即被 captureRef 截取，保证「所见即所得」
-  const cardRef = useRef<View>(null);
-  // 已生成未清理的临时长图，页面卸载时兜底删除
-  const pendingImageUri = useRef<string | null>(null);
-  // 在途离开保护：截图异步 resolve 时检查页面是否已卸载
+  const cards = useRef<(View | null)[]>([]);
+  const scroll = useRef<ScrollView>(null);
+  const [current, setCurrent] = useState(0);
+  const [displayed, setDisplayed] = useState<Record<string, boolean>>({});
+  const [measure, setMeasure] = useState<{ width: number; body?: string[]; title?: string[] }>({
+    width: 0,
+  });
+  const onDisplay = useCallback((id: string, ready: boolean) => {
+    setDisplayed((prev) => (prev[id] === ready ? prev : { ...prev, [id]: ready }));
+  }, []);
+  const onRatio = useCallback((id: string, ratio: number | null) => {
+    setImageRatios((prev) =>
+      prev[id] === ratio || prev[id] === null ? prev : { ...prev, [id]: ratio },
+    );
+  }, []);
+  const running = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -94,126 +102,106 @@ export const SharePreviewScreen: React.FC = () => {
   }, [diaryId]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (pendingImageUri.current) {
-        cleanupShareImage(pendingImageUri.current);
-        pendingImageUri.current = null;
-      }
     };
   }, []);
-
   const closeDialog = useCallback(() => setDialog(CLOSED_DIALOG), []);
 
-  // 截图并登记临时文件；失败时弹提示并返回 null
-  const captureCard = async (): Promise<string | null> => {
-    if (!cardRef.current) {
-      return null;
-    }
-    try {
-      const rawUri = await captureShareImage(cardRef);
+  const title = diary?.title?.trim() ?? '';
+  const body = diary?.content ?? '';
+  const media = React.useMemo(() => getOrderedMedia(diary?.media ?? []), [diary]);
+  const images = media.filter((item) => item.type === 'image');
+  const orderedImages = images.filter((item) => imageRatios[item.id] !== null);
+  const imagesPending = orderedImages.some((item) => !imageRatios[item.id] || !displayed[item.id]);
+  const measured = measure.width === cardWidth ? measure : undefined;
+  const measuring = !!((body && !measured?.body) || (includeTitle && title && !measured?.title));
+  const incomplete =
+    measured?.body?.length === 0 || (includeTitle && measured?.title?.length === 0);
+  const actionsDisabled = busy !== null || imagesPending || measuring || incomplete;
+  const scale = PixelRatio.get();
+  const pages = React.useMemo(
+    () =>
+      layoutJournal(
+        cardWidth,
+        captureLimit(cardWidth, scale),
+        includeTitle && title ? (measured?.title ?? []) : [],
+        body ? (measured?.body ?? []) : [],
+        media
+          .filter((item) => item.type === 'image' && imageRatios[item.id] !== null)
+          .map((item) => ({ ...item, ratio: imageRatios[item.id] ?? 4 / 3 })),
+      ),
+    [cardWidth, scale, includeTitle, title, body, measured, media, imageRatios],
+  );
+  const pageIndex = Math.min(current, pages.length - 1);
+  const multiple = pages.length > 1;
+  const activeLayout = useRef(pages);
+  React.useLayoutEffect(() => {
+    activeLayout.current = pages;
+    setCurrent(0);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [pages]);
 
-      // 在途离开保护：组件已卸载时立即删除临时文件
-      if (!mountedRef.current) {
-        cleanupShareImage(rawUri);
-        return null;
-      }
-
-      // 统一迁入 cacheDirectory（iOS 上 view-shot 写入 NSTemporaryDirectory/ReactNative），
-      // 使 cleanupStaleShareImages 兜底清理在两平台真实生效
-      const uri = await relocateViewShotFile(rawUri);
-
-      if (pendingImageUri.current && pendingImageUri.current !== uri) {
-        cleanupShareImage(pendingImageUri.current);
-      }
-      pendingImageUri.current = uri;
-      return uri;
-    } catch (error) {
-      console.error('Failed to capture share image:', error);
-      setDialog({
-        visible: true,
-        title: '生成失败',
-        message: '长图生成失败，请重试。若日记内容过长，可先减少图片数量。',
-        showSettingsButton: false,
-      });
-      return null;
-    }
+  const jumpTo = (index: number) => {
+    const y = pages.slice(0, index).reduce((n, p) => n + p.height + PAGE_GAP, 0);
+    scroll.current?.scrollTo({ y, animated: false });
+    setCurrent(index);
   };
 
-  const handleSaveToAlbum = async () => {
-    if (busy) return;
-    setBusy('save');
+  const exportPages = async (mode: 'save' | 'share') => {
+    if (running.current || actionsDisabled) return;
+    running.current = true;
+    setBusy(mode);
+    const saving = mode === 'save';
+    let index = saving ? 0 : pageIndex;
+    const remaining = () =>
+      multiple && saving ? `第 ${index + 1} 页至第 ${pages.length} 页未保存。` : '';
+    const report = (title: string, message: string, showSettingsButton = false) => {
+      if (mountedRef.current) setDialog({ visible: true, title, message, showSettingsButton });
+    };
     try {
-      const uri = await captureCard();
-      if (!uri) return;
-      const result = await saveImageToLibrary(uri);
-      if (result.status === 'saved') {
-        // 已入相册，临时文件使命完成
-        cleanupShareImage(uri);
-        if (pendingImageUri.current === uri) {
-          pendingImageUri.current = null;
+      for (; index < pages.length; index++) {
+        if (!mountedRef.current) return;
+        const card = cards.current[index];
+        if (!card || pages !== activeLayout.current) throw new Error('预览已改变');
+        let uri: string | undefined;
+        try {
+          uri = await captureShareImage(card);
+          if (!mountedRef.current) return;
+          uri = await relocateViewShotFile(uri);
+          if (!mountedRef.current) return;
+          if (pages !== activeLayout.current) throw new Error('预览已改变');
+          if (!saving) {
+            if (!(await shareImage(uri))) report('无法分享', '当前设备不支持系统分享面板。');
+            return;
+          }
+          const result = await saveImageToLibrary(uri);
+          if (result.status === 'denied') {
+            report(
+              '无法保存',
+              remaining() +
+                (result.canAskAgain
+                  ? '请允许 Vivido 写入相册后重试。'
+                  : '请到系统设置中为 Vivido 开启相册权限后重试。'),
+              !result.canAskAgain,
+            );
+            return;
+          }
+        } finally {
+          if (uri) await cleanupShareImage(uri);
         }
-        setDialog({
-          visible: true,
-          title: '已保存',
-          message: '长图已保存到系统相册。',
-          showSettingsButton: false,
-        });
-      } else {
-        setDialog({
-          visible: true,
-          title: '无法保存',
-          message: result.canAskAgain
-            ? 'Vivido 没有相册写入权限，请在弹出的系统请求中允许访问。'
-            : '相册权限已被拒绝。请到系统设置中为 Vivido 开启相册权限后重试。',
-          showSettingsButton: !result.canAskAgain,
-        });
       }
+      report(
+        '已保存',
+        multiple ? `已将 ${pages.length} 页保存到系统相册。` : '长图已保存到系统相册。',
+      );
     } catch (error) {
-      console.error('Failed to save share image:', error);
-      setDialog({
-        visible: true,
-        title: '保存失败',
-        message: '保存到相册时出错，请重试。',
-        showSettingsButton: false,
-      });
+      console.error('Failed to export journal', error);
+      report(saving ? '保存失败' : '分享失败', remaining() + '请检查预览后重试。');
     } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleShare = async () => {
-    if (busy) return;
-    setBusy('share');
-    try {
-      const uri = await captureCard();
-      if (!uri) return;
-      const shared = await shareImage(uri);
-
-      // 分享完成后清理临时文件（与保存路径遵循相同约定）
-      cleanupShareImage(uri);
-      if (pendingImageUri.current === uri) {
-        pendingImageUri.current = null;
-      }
-
-      if (!shared) {
-        setDialog({
-          visible: true,
-          title: '无法分享',
-          message: '当前设备不支持系统分享面板。',
-          showSettingsButton: false,
-        });
-      }
-    } catch (error) {
-      console.error('Failed to share image:', error);
-      setDialog({
-        visible: true,
-        title: '分享失败',
-        message: '打开分享面板时出错，请重试。',
-        showSettingsButton: false,
-      });
-    } finally {
-      setBusy(null);
+      running.current = false;
+      if (mountedRef.current) setBusy(null);
     }
   };
 
@@ -240,24 +228,9 @@ export const SharePreviewScreen: React.FC = () => {
     );
   }
 
-  const title = diary.title?.trim();
-  const media = getOrderedMedia(diary.media);
-  const images = media.filter((item) => item.type === 'image');
-  const selectedImages = images.slice(0, MAX_IMAGES);
-  const orderedImages = selectedImages.filter((item) => imageRatios[item.uri] !== null);
   const nonImageMedia = media.filter((item) => item.type !== 'image');
-  const imagesPending = orderedImages.some((item) => !imageRatios[item.uri]);
-  const actionsDisabled = busy !== null || imagesPending;
   const warnings: string[] = [];
-  if (diary.content && diary.content.split('\n').length > MAX_CONTENT_LINES) {
-    warnings.push(`正文仅展示前 ${MAX_CONTENT_LINES} 行`);
-  }
-  if (orderedImages.length < selectedImages.length) {
-    warnings.push('有图片加载失败，已从长图中省略');
-  }
-  if (images.length > MAX_IMAGES) {
-    warnings.push('另有 ' + (images.length - MAX_IMAGES) + ' 张图片未展示');
-  }
+  if (orderedImages.length < images.length) warnings.push('有图片加载失败，已从长图中省略');
   if (nonImageMedia.length) {
     const types = [
       ...new Set(nonImageMedia.map((item) => (item.type === 'video' ? '视频' : '语音'))),
@@ -269,67 +242,102 @@ export const SharePreviewScreen: React.FC = () => {
       <SafeAreaView style={styles.flex} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            disabled={busy === 'save'}
+            onPress={() => navigation.goBack()}
+          >
             <Text style={styles.backText}>← 返回</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>分享长图</Text>
           <View style={styles.headerButton} />
         </View>
 
-        {/* 长图预览：卡片本身即截图目标 */}
+        <MeasureJournal
+          key={cardWidth}
+          width={cardWidth}
+          title={title}
+          body={body}
+          onLines={(key, lines) => {
+            setMeasure((prev) => {
+              const old = prev.width === cardWidth ? prev : { width: cardWidth };
+              return old[key]?.length === lines.length && old[key]?.every((v, i) => v === lines[i])
+                ? prev
+                : { ...old, [key]: lines };
+            });
+          }}
+        />
+        {incomplete && <Text style={styles.hint}>文字排版不完整，请返回后重新打开分享页</Text>}
         <ScrollView
+          ref={scroll}
           style={styles.flex}
           contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+          removeClippedSubviews={false}
+          scrollEnabled={!busy}
+          scrollEventThrottle={32}
+          onScroll={({ nativeEvent: e }) => {
+            if (!multiple || busy) return;
+            let y = e.contentOffset.y;
+            let index = 0;
+            if (y + e.layoutMeasurement.height >= e.contentSize.height - 1)
+              index = pages.length - 1;
+            else {
+              y += e.layoutMeasurement.height / 2 - spacing[16];
+              while (index < pages.length - 1 && y >= pages[index].height + PAGE_GAP) {
+                y -= pages[index++].height + PAGE_GAP;
+              }
+            }
+            setCurrent(index);
+          }}
         >
-          <View
-            testID="share-image-card"
-            ref={cardRef}
-            collapsable={false}
-            style={[styles.card, { width: cardWidth }]}
-          >
-            <View style={styles.inkMark} />
-            {includeTitle && title ? <Text style={styles.cardTitle}>{title}</Text> : null}
-
-            {/* 正文（超长截断） */}
-            {diary.content ? (
-              <Text style={styles.cardContent} numberOfLines={MAX_CONTENT_LINES}>
-                {diary.content}
-              </Text>
-            ) : null}
-
-            {orderedImages.length > 0 && (
-              <View style={styles.cardImages}>
-                {orderedImages.map((item) => (
-                  <Image
-                    key={item.id}
-                    source={{ uri: item.uri }}
-                    style={[styles.cardImage, { aspectRatio: imageRatios[item.uri] ?? 4 / 3 }]}
-                    contentFit="contain"
-                    onLoad={({ source }) => {
-                      const ratio = source.width / source.height;
-                      // 限制竖图高度，超长图在限高区域内完整显示。
-                      const aspectRatio =
-                        Number.isFinite(ratio) && ratio > 0 ? Math.max(0.75, ratio) : 4 / 3;
-                      setImageRatios((prev) => ({ ...prev, [item.uri]: aspectRatio }));
-                    }}
-                    onError={() => setImageRatios((prev) => ({ ...prev, [item.uri]: null }))}
-                  />
-                ))}
-              </View>
-            )}
-
-            <View style={styles.cardFooter}>
-              <Text style={styles.cardDate}>{formatShareDate(diary.createdAt)}</Text>
-              <Text style={styles.watermark}>Vivido</Text>
+          {pages.map((page, i) => (
+            <View key={i} style={[styles.card, i > 0 && { marginTop: PAGE_GAP }]}>
+              <SharePaper
+                page={page}
+                date={diary.createdAt}
+                width={cardWidth}
+                total={pages.length}
+                index={i}
+                cardRef={(view) => {
+                  cards.current[i] = view;
+                }}
+                onRatio={onRatio}
+                onDisplay={onDisplay}
+              />
             </View>
-          </View>
+          ))}
 
           {warnings.length > 0 && <Text style={styles.hint}>{warnings.join(' · ')}</Text>}
         </ScrollView>
 
         {/* 底部操作栏 */}
         <SafeAreaView edges={['bottom']} style={styles.controls}>
+          {multiple && (
+            <View style={styles.pager}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={!!busy || pageIndex === 0}
+                onPress={() => jumpTo(pageIndex - 1)}
+                style={[styles.headerButton, pageIndex === 0 && styles.actionDisabled]}
+              >
+                <Text style={styles.backText}>上一页</Text>
+              </TouchableOpacity>
+              <Text style={styles.optionLabel}>
+                第 {pageIndex + 1} / {pages.length} 页
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={!!busy || pageIndex === pages.length - 1}
+                onPress={() => jumpTo(pageIndex + 1)}
+                style={[
+                  styles.headerButton,
+                  pageIndex === pages.length - 1 && styles.actionDisabled,
+                ]}
+              >
+                <Text style={styles.backText}>下一页</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           {title ? (
             <View style={styles.titleOption}>
               <Text style={styles.optionLabel}>包含日记标题</Text>
@@ -352,14 +360,14 @@ export const SharePreviewScreen: React.FC = () => {
                 styles.saveButton,
                 actionsDisabled && styles.actionDisabled,
               ]}
-              onPress={handleSaveToAlbum}
+              onPress={() => exportPages('save')}
               disabled={actionsDisabled}
               activeOpacity={0.85}
             >
               {busy === 'save' ? (
                 <ActivityIndicator color={colors.onPrimary} size="small" />
               ) : (
-                <Text style={styles.saveButtonText}>保存到相册</Text>
+                <Text style={styles.saveButtonText}>{multiple ? '保存全部' : '保存到相册'}</Text>
               )}
             </TouchableOpacity>
             <TouchableOpacity
@@ -368,14 +376,22 @@ export const SharePreviewScreen: React.FC = () => {
                 styles.shareButton,
                 actionsDisabled && styles.actionDisabled,
               ]}
-              onPress={handleShare}
+              onPress={() => exportPages('share')}
               disabled={actionsDisabled}
               activeOpacity={0.85}
             >
               {busy === 'share' ? (
                 <ActivityIndicator color={colors.primary} size="small" />
               ) : (
-                <Text style={styles.shareButtonText}>{imagesPending ? '图片加载中…' : '分享'}</Text>
+                <Text style={styles.shareButtonText}>
+                  {imagesPending
+                    ? '图片加载中…'
+                    : measuring
+                      ? '排版中…'
+                      : multiple
+                        ? '分享当前页'
+                        : '分享'}
+                </Text>
               )}
             </TouchableOpacity>
           </View>
@@ -405,7 +421,7 @@ export const SharePreviewScreen: React.FC = () => {
       />
     </View>
   );
-};
+}
 
 const useStyles = createThemedStyles(({ colors, shadows }) => ({
   container: {
@@ -465,66 +481,8 @@ const useStyles = createThemedStyles(({ colors, shadows }) => ({
     paddingVertical: spacing[16],
     paddingBottom: spacing[24],
   },
-  card: {
-    ...shadows.card,
-    backgroundColor: colors.sheet,
-    borderRadius: radius[4],
-    paddingHorizontal: spacing[24],
-    paddingTop: spacing[32],
-    paddingBottom: spacing[20],
-  },
-  inkMark: {
-    width: spacing[24],
-    height: spacing[3],
-    backgroundColor: colors.accent,
-    marginBottom: spacing[20],
-  },
-  cardTitle: {
-    ...typography.title,
-    fontSize: fontSizes[26],
-    lineHeight: lineHeights[34],
-    color: colors.text,
-    letterSpacing: 0.8,
-    marginBottom: spacing[14],
-  },
-  cardContent: {
-    ...typography.body,
-    fontSize: fontSizes[17],
-    color: colors.text,
-    lineHeight: lineHeights[30],
-    letterSpacing: 0.3,
-  },
-  cardImages: {
-    marginTop: spacing[16],
-    gap: spacing[12],
-  },
-  cardImage: {
-    width: '100%',
-    borderRadius: radius[4],
-    backgroundColor: colors.paper,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: spacing[8],
-    marginTop: spacing[28],
-    paddingTop: spacing[14],
-    borderTopWidth: 1,
-    borderTopColor: colors.borderWarm,
-  },
-  cardDate: {
-    ...typography.body,
-    fontSize: fontSizes[13],
-    color: colors.inkMuted,
-  },
-  watermark: {
-    ...typography.appName,
-    fontSize: fontSizes[16],
-    color: colors.accent,
-    letterSpacing: 1,
-  },
+  card: { ...shadows.card },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   hint: {
     ...typography.body,
     fontSize: fontSizes[13],
